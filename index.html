@@ -97,6 +97,7 @@ body:not([data-auth=ok]) nav .main,body:not([data-auth=ok]) nav .sub,body:not([d
 .pwr{display:flex;gap:8px;align-items:flex-end}.pwr>label:first-child{flex:1;min-width:0}.f .pcam{flex:none;width:54px;height:50px;border:3px solid var(--ink);border-radius:14px;background:#fff;display:grid;place-items:center;cursor:pointer;position:relative;padding:0}.f .pcam input{position:absolute;inset:0;border:0;padding:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}.pcam:focus-within{outline:3px solid var(--coral);outline-offset:2px}
 .pshot{display:flex;align-items:center;gap:10px}.pshot .rc{width:64px;height:64px}.pshot p{flex:1;margin:0}.poff{display:grid;gap:8px}.poff p{margin:0}.poff a.gbtn{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
 .picb{flex:none;width:44px;height:44px;border:2px dashed #3E3A3966;border-radius:10px;background:none;display:grid;place-items:center;padding:0;cursor:pointer}.picb svg{width:22px;height:22px;opacity:.6}.picb.busy{animation:blink 1s steps(2) infinite}.pvb{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.mmp{display:flex;gap:10px;padding:8px 10px;border-bottom:2px dashed #3E3A3933;align-items:flex-start}.mmp[hidden]{display:none}.mmp video{width:104px;height:104px;flex:none;border:2px solid var(--ink);border-radius:10px;background:#FFFCF6;object-fit:cover}.mmp>div{flex:1;min-width:0;display:grid;gap:8px}.mmp p{margin:0;font-size:13px}.mmp p:empty{display:none}.mmp .pbtn{min-height:44px;font-size:15px;padding:0 10px}.mmc{display:flex;flex-wrap:wrap;gap:6px}.mmc button{border:2px solid var(--ink);border-radius:99px;background:#fff;min-height:34px;padding:0 10px;font:inherit;font-size:13px;color:inherit}.mmc button[aria-pressed=true]{background:var(--yel)}
 .pks{margin:6px 0}.pk{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 0;border-top:2px dashed #3E3A3933;cursor:pointer}.pk input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--ink)}.pk span{flex:1;min-width:0;overflow-wrap:anywhere}.pk small{display:block;opacity:.75;font-size:13px}.pk b{font-weight:400;font-size:17px}.pk.off{opacity:.55;cursor:default}.payb{width:100%;min-height:48px}.payb:disabled{opacity:.5}
 .rsay{margin:6px 0 0;font-size:14px}.rp.todo{background:#FFF6DD}.rp.rej,.rp.void{opacity:.65}.rp.rej .amt,.rp.void .amt{text-decoration:line-through}.rph.hot span{background:var(--yel)}.str{border-bottom:2px dashed #3E3A3933;padding:8px 0}
 .lkbtn{background:none;border:0;padding:8px 0;min-height:44px;text-align:left;text-decoration:underline;text-underline-offset:3px;font-size:14px;opacity:.75}
@@ -2016,8 +2017,8 @@ if(cards.formCard&&cards.settleCard&&cards.repayCard&&$('#myPay')){
 </script>
 <style>
 /* 名古屋地鐵圖：浮動視窗 */
-.mmap{position:fixed;right:10px;bottom:10px;width:min(380px,calc(100vw - 20px));z-index:80;background:#fff;border:3px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 var(--ink),0 10px 30px #3E3A3940;display:grid;grid-template-rows:auto auto 1fr auto;overflow:hidden;animation:mmIn .25s cubic-bezier(.3,1.4,.5,1)}
-.mmap[hidden]{display:none}
+.mmap{position:fixed;right:10px;bottom:10px;width:min(380px,calc(100vw - 20px));z-index:80;background:#fff;border:3px solid var(--ink);border-radius:18px;box-shadow:0 6px 0 var(--ink),0 10px 30px #3E3A3940;display:grid;grid-template-rows:auto auto auto 1fr auto;overflow:hidden;animation:mmIn .25s cubic-bezier(.3,1.4,.5,1)}
+.mmap[hidden]{display:none}.mmh{grid-row:1}.mmsub{grid-row:2}.mmp{grid-row:3}.mmv{grid-row:4}.mmf{grid-row:5}
 @keyframes mmIn{from{opacity:0;transform:translateY(16px) scale(.96)}}
 .mmap.big{left:8px!important;top:8px!important;right:8px;bottom:8px;width:auto}
 .mmh{display:flex;align-items:center;gap:4px;padding:6px 6px 6px 12px;background:var(--sky);border-bottom:3px solid var(--ink);cursor:move;touch-action:none;user-select:none;-webkit-user-select:none}
@@ -2103,6 +2104,8 @@ window.SUBWAY={steps,options,route,board:(a,b)=>{hot=a&&b?a+'|'+b:'';return boar
 <div class="mmap" id="mmap" role="dialog" aria-label="名古屋地鐵圖" hidden>
   <div class="mmh" id="mmHead"><span class="mmt">名古屋地鐵路線表</span><button type="button" data-mz="big" aria-label="全螢幕">⤢</button><button type="button" data-mz="x" aria-label="關閉地鐵圖">✕</button></div>
   <div class="mmsub" id="mmSub"></div>
+  <div class="mmp" id="mmPip" hidden><video id="mmVid" muted loop playsinline webkit-playsinline preload="auto" aria-label="地鐵路線圖"></video>
+    <div><div class="mmc" id="mmChips" role="group" aria-label="選路線圖"></div><button type="button" class="pbtn" id="mmGo" disabled>放到子母畫面</button><p class="note" id="mmNote" aria-live="polite"></p></div></div>
   <div class="mmv" id="mmView"></div>
   <div class="mmf">一日券 ¥870（地鐵＋巴士）・24 小時券 ¥760（只限地鐵，可跨日）・假日一日券 ¥620（週六日、例假日、每月 8 日）・<a href="https://www.kotsu.city.nagoya.jp/" target="_blank" rel="noopener">交通局官網</a></div>
 </div>
@@ -2110,9 +2113,24 @@ window.SUBWAY={steps,options,route,board:(a,b)=>{hot=a&&b?a+'|'+b:'';return boar
 <script>
 {
 const box=document.getElementById('mmap'),view=document.getElementById('mmView'),sub=document.getElementById('mmSub'),btn=document.getElementById('mmBtn'),head=document.getElementById('mmHead');
-const open=(text,a,b)=>{sub.textContent=text||'';view.innerHTML=window.SUBWAY.board(a,b);box.hidden=false;btn.setAttribute('aria-expanded','true');view.scrollTop=0};
+const open=(text,a,b)=>{sub.textContent=text||'';view.innerHTML=window.SUBWAY.board(a,b);box.hidden=false;pipOpen(a,b);btn.setAttribute('aria-expanded','true');view.scrollTop=0};
 const close=()=>{box.hidden=true;box.classList.remove('big');btn.setAttribute('aria-expanded','false');btn.focus({preventScroll:true})};
 window.openSubwayMap=open;
+/* 子母畫面：把路線圖做成不會動的影片，切到 Google 地圖時還能浮在上面 */
+const vid=document.getElementById('mmVid'),go=document.getElementById('mmGo'),chips=document.getElementById('mmChips'),note=document.getElementById('mmNote'),PG=[['all','全圖'],['H','東山'],['M','名城'],['T','鶴舞'],['S','櫻通'],['E','名港'],['K','上飯田']];
+const ios=()=>typeof vid.webkitSetPresentationMode==='function'&&vid.webkitSupportsPresentationMode&&vid.webkitSupportsPresentationMode('picture-in-picture'),canPip=()=>ios()||!!document.pictureInPictureEnabled;
+const urls={};let pg='';
+async function clip(id){if(urls[id])return urls[id];const u='subway/'+id+'.mp4';let c=null,r=null;try{c=await caches.open('subway-1');r=await c.match(u)}catch(e){}
+  if(!r){r=await fetch(u);if(!r.ok)throw 0;if(c)try{await c.put(u,r.clone())}catch(e){}}
+  return urls[id]=URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'video/mp4'}))}
+async function page(id){if(pg===id&&vid.src){vid.play().catch(()=>{});return}pg=id;chips.innerHTML=PG.map(([k,n])=>`<button type="button" data-pg="${k}" aria-pressed="${k===id}">${n}</button>`).join('');go.disabled=true;note.textContent='載入中…';
+  try{const u=await clip(id);if(pg!==id)return;vid.src=u;await vid.play().catch(()=>{});if(pg!==id)return;go.disabled=false;note.textContent=''}catch(e){if(pg===id){pg='';note.textContent='這張圖還沒下載過，有網路時再點一次。'}}}
+function pipOpen(a,b){const p=document.getElementById('mmPip');p.hidden=!canPip();if(p.hidden)return;const r=a&&b?window.SUBWAY.route(a,b):null;page(r&&r.length?(r.length===1?'HMETSK'[r[0].a]:'all'):pg||'all')}
+chips.addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(b)page(b.dataset.pg)});
+go.addEventListener('click',async()=>{try{vid.play().catch(()=>{});if(ios())vid.webkitSetPresentationMode(vid.webkitPresentationMode==='picture-in-picture'?'inline':'picture-in-picture');else if(document.pictureInPictureElement)await document.exitPictureInPicture();else await vid.requestPictureInPicture();
+  note.textContent='可以切到 Google 地圖了。用兩指把小視窗拉大。'}catch(e){note.textContent='這裡開不了子母畫面，請改用 Safari 開網站再試一次。'}});
+const pipNow=()=>{go.textContent=vid.webkitPresentationMode==='picture-in-picture'||document.pictureInPictureElement===vid?'收回子母畫面':'放到子母畫面'};
+['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture'].forEach(n=>vid.addEventListener(n,pipNow));
 btn.addEventListener('click',()=>box.hidden?open(''):close());
 head.addEventListener('click',e=>{const b=e.target.closest('[data-mz]');if(!b)return;const m=b.dataset.mz;
   if(m==='x')close();
