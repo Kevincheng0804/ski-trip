@@ -2117,13 +2117,13 @@ const open=(text,a,b)=>{sub.textContent=text||'';view.innerHTML=window.SUBWAY.bo
 const close=()=>{box.hidden=true;box.classList.remove('big');btn.setAttribute('aria-expanded','false');btn.focus({preventScroll:true})};
 window.openSubwayMap=open;
 /* 子母畫面：把路線圖做成不會動的影片，切到 Google 地圖時還能浮在上面 */
-const vid=document.getElementById('mmVid'),go=document.getElementById('mmGo'),chips=document.getElementById('mmChips'),note=document.getElementById('mmNote'),PG=[['all','全圖'],['H','東山'],['M','名城'],['T','鶴舞'],['S','櫻通'],['E','名港'],['K','上飯田']];
+const vid=document.getElementById('mmVid'),go=document.getElementById('mmGo'),chips=document.getElementById('mmChips'),note=document.getElementById('mmNote'),PG=[['all','全圖'],['simple','簡圖'],['H','東山'],['M','名城'],['T','鶴舞'],['S','櫻通'],['E','名港'],['K','上飯田']];
 const ios=()=>typeof vid.webkitSetPresentationMode==='function'&&vid.webkitSupportsPresentationMode&&vid.webkitSupportsPresentationMode('picture-in-picture'),canPip=()=>ios()||!!document.pictureInPictureEnabled;
 // iOS 從主畫面打開的網頁 App 不能用子母畫面（WebKit 280627）：改用 Safari 開 subway.html
 const homeApp=navigator.standalone===true;
 const urls={};let pg='';
 const drawChips=id=>{chips.innerHTML=PG.map(([k,n])=>`<button type="button" data-pg="${k}" aria-pressed="${k===id}">${n}</button>`).join('')};
-async function clip(id){if(urls[id])return urls[id];const u='subway/'+id+'.mp4';let c=null,r=null;try{c=await caches.open('subway-1');r=await c.match(u)}catch(e){}
+async function clip(id){if(urls[id])return urls[id];const u='subway/'+id+'.mp4';let c=null,r=null;try{c=await caches.open('subway-2');r=await c.match(u)}catch(e){}
   if(!r){r=await fetch(u);if(!r.ok)throw 0;if(c)try{await c.put(u,r.clone())}catch(e){}}
   return urls[id]=URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'video/mp4'}))}
 async function page(id){if(homeApp){pg=id;drawChips(id);go.disabled=false;note.textContent='會跳到 Safari，再按一次「放到子母畫面」。';return}

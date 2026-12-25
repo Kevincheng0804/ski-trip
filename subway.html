@@ -16,12 +16,12 @@ button,a.b{font:inherit;color:inherit;border:3px solid var(--ink);border-radius:
 <p id="n" aria-live="polite"></p>
 <div id="c" role="group" aria-label="選路線圖"></div>
 <video id="v" muted loop playsinline webkit-playsinline preload="auto" aria-label="地鐵路線圖"></video>
-<p>全圖是示意圖，只標轉乘站和主要車站。</p>
+<p>全圖有 87 個站，小視窗裡看簡圖或單一條線比較清楚。都是示意圖，距離不照比例。</p>
 </main><script>
-const $=i=>document.getElementById(i),v=$('v'),go=$('go'),n=$('n'),PG=[['all','全圖'],['H','東山'],['M','名城'],['T','鶴舞'],['S','櫻通'],['E','名港'],['K','上飯田']];
+const $=i=>document.getElementById(i),v=$('v'),go=$('go'),n=$('n'),PG=[['all','全圖'],['simple','簡圖'],['H','東山'],['M','名城'],['T','鶴舞'],['S','櫻通'],['E','名港'],['K','上飯田']];
 const ios=()=>typeof v.webkitSetPresentationMode==='function'&&v.webkitSupportsPresentationMode('picture-in-picture'),on=()=>v.webkitPresentationMode==='picture-in-picture'||document.pictureInPictureElement===v;
 const urls={};let pg='';
-async function clip(id){if(urls[id])return urls[id];const u='subway/'+id+'.mp4';let c=null,r=null;try{c=await caches.open('subway-1');r=await c.match(u)}catch(e){}
+async function clip(id){if(urls[id])return urls[id];const u='subway/'+id+'.mp4';let c=null,r=null;try{c=await caches.open('subway-2');r=await c.match(u)}catch(e){}
   if(!r){r=await fetch(u);if(!r.ok)throw 0;if(c)try{await c.put(u,r.clone())}catch(e){}}
   return urls[id]=URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'video/mp4'}))}
 async function page(id){pg=id;$('c').innerHTML=PG.map(([k,t])=>`<button type="button" data-pg="${k}" aria-pressed="${k===id}">${t}</button>`).join('');go.disabled=true;n.textContent='載入中…';
