@@ -1,5 +1,5 @@
 import re,subprocess,os,sys
-SKIP=sys.argv[1:]  # 加 lines：不重做每條線的圖
+SKIP=sys.argv[1:]  # 加 video：不重做影片
 from PIL import Image,ImageDraw,ImageFont
 # 在專案資料夾執行：python3 tools/subway-map.py（需要 Pillow、ffmpeg、Noto Sans CJK）
 src=open('index.html',encoding='utf-8').read()
@@ -13,7 +13,10 @@ stl={}
 for i,n,c,s in L:
     for k,x in enumerate(s): stl.setdefault(x,[]).append((i,k+1))
 col={l[0]:l[2] for l in L}
+POS={}  # 每張圖裡車站的位置（0–100），網頁用來圈出路線
 def save(im,name):
+    im.quantize(160,dither=Image.Dither.NONE).save(f'{OUT}/{name}.png',optimize=True)
+    if 'video' in SKIP: return
     im.save(f'/tmp/sub_{name}.png')
     subprocess.run(['ffmpeg','-y','-loglevel','error','-loop','1','-framerate','2','-i',f'/tmp/sub_{name}.png','-t','600','-c:v','libx264','-preset','slow','-crf','20','-tune','stillimage','-g','240','-pix_fmt','yuv420p','-profile:v','main','-movflags','+faststart',f'{OUT}/{name}.mp4'],check=True)
 def badge(d,x,y,r,i,fs):
@@ -28,7 +31,7 @@ def line(l):
         if r<per-1 and k<len(s)-1: d.line((X,Y,X,Y+h),fill=c,width=14)
         elif k<len(s)-1 or i=='M': d.line((X,Y,X,Y+h/2),fill=c,width=14)
         if (q and not r) or (i=='M' and not k): d.line((X,Y-h/2,X,Y),fill=c,width=14)
-        tr=[a for a,_ in stl[x] if a!=i];rr=h*.27
+        tr=[a for a,_ in stl[x] if a!=i];rr=h*.27;POS.setdefault(i,{})[x]=[round(X/W*100,1),round(Y/W*100,1)]
         d.ellipse((X-rr,Y-rr,X+rr,Y+rr),fill='#fff' if tr else c,outline=c if not tr else INK,width=6)
         room=cw-(X-q*cw)-44-len(tr)*(fs*.95+4)-10;z=fs
         while d.textlength(x,font=f(z))>room and z>18:z-=1
@@ -66,6 +69,7 @@ for k,l in enumerate(L):
 xs=[(44+(k%2)*150,966+(k//2)*40) for k in range(6)]
 for (x,y),l in zip(xs,L):
     badge(d,x*S,y*S,17*S,l[0],22*S);d.text(((x+24)*S,y*S),l[1],font=f(26*S),fill=INK,anchor='lm')
+POS['simple']={n:[round(v/(W*S)*100,1) for v in xy(x,y)] for i in P for n,x,y in P[i]}
 save(im.resize((W,W),Image.LANCZOS),'simple')
 
 # 完整全圖：每一站都畫。(站名, x, y, 標籤位置, 位移x, 位移y)；沒有站名的是轉彎點
@@ -100,3 +104,6 @@ for t in done.values():
 for k,l in enumerate(L):
     x,y=60,1300+k*48;badge(d,x*S,y*S,20*S,l[0],26*S);d.text(((x+32)*S,y*S),l[1],font=f(30*S),fill=INK,anchor='lm')
 save(im.resize((N,N),Image.LANCZOS),'all')
+POS['all']={t[0].replace('\n',''):[round(t[1]/N*100,1),round(t[2]/N*100,1)] for t in done.values()}
+import json
+if 'lines' not in SKIP: json.dump(POS,open(f'{OUT}/pos.json','w'),ensure_ascii=False,separators=(',',':'))

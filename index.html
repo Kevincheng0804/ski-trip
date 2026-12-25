@@ -99,6 +99,7 @@ body:not([data-auth=ok]) nav .main,body:not([data-auth=ok]) nav .sub,body:not([d
 .picb{flex:none;width:44px;height:44px;border:2px dashed #3E3A3966;border-radius:10px;background:none;display:grid;place-items:center;padding:0;cursor:pointer}.picb svg{width:22px;height:22px;opacity:.6}.picb.busy{animation:blink 1s steps(2) infinite}.pvb{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .mmp{display:flex;gap:10px;padding:8px 10px;border-bottom:2px dashed #3E3A3933;align-items:flex-start}.mmp[hidden]{display:none}.mmp video{width:104px;height:104px;flex:none;border:2px solid var(--ink);border-radius:10px;background:#FFFCF6;object-fit:cover}.mmp>div{flex:1;min-width:0;display:grid;gap:8px}.mmp p{margin:0;font-size:13px}.mmp p:empty{display:none}.mmp .pbtn{min-height:44px;font-size:15px;padding:0 10px}.mmc{display:flex;flex-wrap:wrap;gap:6px}.mmc button{border:2px solid var(--ink);border-radius:99px;background:#fff;min-height:34px;padding:0 10px;font:inherit;font-size:13px;color:inherit}.mmc button[aria-pressed=true]{background:var(--yel)}
 .fbb{display:grid;gap:10px}.fbl{min-height:48px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}.fbl[hidden]{display:none}#pipSw{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}#pipSw[hidden]{display:none}#pipSw input{width:24px;height:24px;flex:none;accent-color:var(--ink)}
+.mpic{position:relative;width:100%;aspect-ratio:1;cursor:zoom-in}.mpic.z{width:260%;cursor:zoom-out}.mmv .mpic img,.mmv .mpic svg{position:absolute;inset:0;width:100%!important;height:100%!important;max-width:none;margin:0;display:block}
 .fromNow{display:inline-block;font-size:14px;padding:8px 4px;color:inherit;text-underline-offset:3px}
 .pks{margin:6px 0}.pk{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 0;border-top:2px dashed #3E3A3933;cursor:pointer}.pk input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--ink)}.pk span{flex:1;min-width:0;overflow-wrap:anywhere}.pk small{display:block;opacity:.75;font-size:13px}.pk b{font-weight:400;font-size:17px}.pk.off{opacity:.55;cursor:default}.payb{width:100%;min-height:48px}.payb:disabled{opacity:.5}
 .rsay{margin:6px 0 0;font-size:14px}.rp.todo{background:#FFF6DD}.rp.rej,.rp.void{opacity:.65}.rp.rej .amt,.rp.void .amt{text-decoration:line-through}.rph.hot span{background:var(--yel)}.str{border-bottom:2px dashed #3E3A3933;padding:8px 0}
@@ -409,7 +410,7 @@ body[data-view=days] #daysView{display:block}
 <div class="card" id="dayRoute" hidden></div>
 <div class="dnav"><a class="btn" id="dPrev" href="#day1" style="margin:0">← 前一天</a><a class="btn" id="dNext" href="#day1" style="margin:0">後一天 →</a></div>
 <label id="pipSw" hidden><input type="checkbox" checked> 開 Google 地圖前，先開地鐵圖</label>
-<p class="note">點圓點可以標記完成，團體裡大家看到的進度一樣。（第 28 版）</p>
+<p class="note">點圓點可以標記完成，團體裡大家看到的進度一樣。（第 29 版）</p>
 </section></div>
 
 <div class="wrap view" id="editView"><section>
@@ -2034,7 +2035,7 @@ if(cards.formCard&&cards.settleCard&&cards.repayCard&&$('#myPay')){
 .mmt{flex:1;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mmh button{flex:none;width:36px;height:36px;border:2px solid var(--ink);border-radius:10px;background:#fff;padding:0;font-size:16px;line-height:1}
 .mmsub{font-size:13px;padding:4px 12px;background:#FFF6DD;border-bottom:2px dashed #3E3A3933}.mmsub:empty{display:none}
-.mmv{overflow:auto;height:230px;background:#fff;-webkit-overflow-scrolling:touch}
+.mmv{overflow:auto;height:min(374px,46vh);background:#fff;-webkit-overflow-scrolling:touch}
 .mmap.big .mmv{height:auto}
 .bl{padding:8px 12px;border-bottom:2px dashed #3E3A3933}.bl.dim{opacity:.4}
 .bl h4{font-weight:400;font-size:15px;margin:0 0 6px;display:flex;align-items:center;gap:6px}.bl h4 b{font-weight:400;width:24px;height:24px;border-radius:50%;background:var(--lc);color:#fff;display:grid;place-items:center;font-size:13px}
@@ -2103,22 +2104,22 @@ function steps(lg){const a=lg.a,b=lg.b;if(lg.m!=='transit')return '';
   let mins=0,h=`<ol class="stp"><li><span class="ic">走</span><span>走到 <b>${esc(a.st)}</b> 站<a href="${wq(am,stq(a.st))}" target="_blank" rel="noopener">看怎麼走</a></span></li>`;
   segs.forEach((s,k)=>{const l=L[s.a];mins+=s.n*2+(k?5:3);
     h+=`<li class="rd" style="--lc:${l.c}"><span class="ic">${l.id}</span><span>${k?`在 <b>${esc(l.st[s.from])}</b> 轉乘 `:''}<span class="ln">${l.n}</span>往 ${esc(dirText(l,s))}<br>坐 ${s.n} 站，在 <b>${esc(l.st[s.to])}</b>（${code(l,s.to)}）下車</span></li>`});
-  h+=`<li><span class="ic">走</span><span>出站走到「${esc(nm(b))}」${bm?`<a href="${wq(stq(b.st),bm)}" target="_blank" rel="noopener">看怎麼走</a>`:''}</span></li></ol><p class="sthint">地鐵約 ${mins} 分（估算，不含走路）　<button type="button" class="gbtn" style="min-height:36px;font-size:13px" data-board="${esc(a.st+'|'+b.st)}">看路線表</button></p>`;
+  h+=`<li><span class="ic">走</span><span>出站走到「${esc(nm(b))}」${bm?`<a href="${wq(stq(b.st),bm)}" target="_blank" rel="noopener">看怎麼走</a>`:''}</span></li></ol><p class="sthint">地鐵約 ${mins} 分（估算，不含走路）　<button type="button" class="gbtn" style="min-height:36px;font-size:13px" data-board="${esc(a.st+'|'+b.st)}">看地鐵圖</button></p>`;
   return h}
 function options(v){const seen=new Set();let sel=false;
   return '<option value="">（不搭地鐵／還不知道）</option>'+L.map(l=>`<optgroup label="${l.n}">${l.st.map(n=>{const s=n===v&&!sel;if(s)sel=true;return `<option value="${esc(n)}"${s?' selected':''}>${esc(n)}（${ST[n].join('・')}）</option>`}).join('')}</optgroup>`).join('')}
-window.SUBWAY={lines:n=>[...new Set((ST[n]||[]).map(c=>c[0]))],steps,options,route,board:(a,b)=>{hot=a&&b?a+'|'+b:'';return board()}};
+window.SUBWAY={along:(a,b)=>(route(a,b)||[]).flatMap(s=>{const l=L[s.a],N=l.st.length;return Array.from({length:s.n+1},(_,c)=>l.st[(s.from+s.dir*c+N*9)%N])}),lines:n=>[...new Set((ST[n]||[]).map(c=>c[0]))],steps,options,route,board:(a,b)=>{hot=a&&b?a+'|'+b:'';return board()}};
 }
 </script>
 <div class="mmap" id="mmap" role="dialog" aria-label="名古屋地鐵圖" hidden>
-  <div class="mmh" id="mmHead"><span class="mmt">名古屋地鐵路線表</span><button type="button" data-mz="big" aria-label="全螢幕">⤢</button><button type="button" data-mz="x" aria-label="關閉地鐵圖">✕</button></div>
+  <div class="mmh" id="mmHead"><span class="mmt">名古屋地鐵圖</span><button type="button" data-mz="big" aria-label="全螢幕">⤢</button><button type="button" data-mz="x" aria-label="關閉地鐵圖">✕</button></div>
   <div class="mmsub" id="mmSub"></div>
   <div class="mmp" id="mmPip" hidden><video id="mmVid" muted loop playsinline webkit-playsinline preload="auto" aria-label="地鐵路線圖"></video>
     <div><div class="mmc" id="mmChips" role="group" aria-label="選路線圖"></div><button type="button" class="pbtn" id="mmGo" disabled>放到子母畫面</button><p class="note" id="mmNote" aria-live="polite"></p></div></div>
   <div class="mmv" id="mmView"></div>
   <div class="mmf">一日券 ¥870（地鐵＋巴士）・24 小時券 ¥760（只限地鐵，可跨日）・假日一日券 ¥620（週六日、例假日、每月 8 日）・<a href="https://www.kotsu.city.nagoya.jp/" target="_blank" rel="noopener">交通局官網</a></div>
 </div>
-<button type="button" class="mmBtn" id="mmBtn" aria-controls="mmap" aria-expanded="false">地鐵表</button>
+<button type="button" class="mmBtn" id="mmBtn" aria-controls="mmap" aria-expanded="false">地鐵圖</button>
 <script>
 {
 const box=document.getElementById('mmap'),view=document.getElementById('mmView'),sub=document.getElementById('mmSub'),btn=document.getElementById('mmBtn'),head=document.getElementById('mmHead');
@@ -2126,7 +2127,7 @@ const open=(text,a,b)=>{sub.textContent=text||'';view.innerHTML=window.SUBWAY.bo
 const close=()=>{box.hidden=true;box.classList.remove('big');btn.setAttribute('aria-expanded','false');btn.focus({preventScroll:true})};
 window.openSubwayMap=open;
 /* 子母畫面：把路線圖做成不會動的影片，切到 Google 地圖時還能浮在上面 */
-const vid=document.getElementById('mmVid'),go=document.getElementById('mmGo'),chips=document.getElementById('mmChips'),note=document.getElementById('mmNote'),PG=[['all','全圖'],['simple','簡圖'],['H','東山'],['M','名城'],['T','鶴舞'],['S','櫻通'],['E','名港'],['K','上飯田']];
+const vid=document.getElementById('mmVid'),go=document.getElementById('mmGo'),chips=document.getElementById('mmChips'),note=document.getElementById('mmNote'),PG=[['all','全圖'],['simple','簡圖'],['H','東山'],['M','名城'],['T','鶴舞'],['S','櫻通'],['E','名港'],['K','上飯田'],['list','站名表']];
 const ios=()=>typeof vid.webkitSetPresentationMode==='function'&&vid.webkitSupportsPresentationMode&&vid.webkitSupportsPresentationMode('picture-in-picture'),canPip=()=>ios()||!!document.pictureInPictureEnabled;
 // iOS 從主畫面打開的網頁 App 不能用子母畫面（WebKit 280627）：改用 Safari 開 subway.html
 const iPhone=/iPhone|iPad|iPod/.test(navigator.userAgent),homeApp=navigator.standalone===true||(iPhone&&matchMedia('(display-mode: standalone)').matches);
@@ -2135,10 +2136,20 @@ const drawChips=id=>{chips.innerHTML=PG.map(([k,n])=>`<button type="button" data
 async function clip(id){if(urls[id])return urls[id];const u='subway/'+id+'.mp4';let c=null,r=null;try{c=await caches.open('subway-2');r=await c.match(u)}catch(e){}
   if(!r){r=await fetch(u);if(!r.ok)throw 0;if(c)try{await c.put(u,r.clone())}catch(e){}}
   return urls[id]=URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'video/mp4'}))}
-async function page(id){if(homeApp){pg=id;drawChips(id);go.disabled=false;note.textContent='會跳到 Safari，再按一次「放到子母畫面」。';return}
+// 視窗裡的大圖：有路線時圈出要搭的站；點圖放大、縮小
+let rt=[];const posP=fetch('subway/pos.json').then(r=>r.json()).catch(()=>({}));
+async function pic(id){if(id==='list'){view.innerHTML=window.SUBWAY.board(rt[0],rt[rt.length-1]);view.scrollTop=0;return}
+  view.innerHTML=`<div class="mpic"><img src="subway/${id}.png" alt="名古屋地鐵${(PG.find(p=>p[0]===id)||[])[1]}路線圖" draggable="false"><svg viewBox="0 0 100 100" aria-hidden="true"></svg></div>`;view.scrollTop=view.scrollLeft=0;const svg=view.querySelector('svg');
+  const p=(await posP)[id]||{};if(!svg.isConnected||!rt.length)return;const big=id==='all'?2:id==='simple'?2.8:2.6;
+  svg.innerHTML=[...new Set(rt)].filter(n=>p[n]).map(n=>{const end=n===rt[0]||n===rt[rt.length-1];return `<circle cx="${p[n][0]}" cy="${p[n][1]}" r="${end?big*1.25:big*.85}" fill="none" stroke="${end?'#D64538':'#3E3A39'}" stroke-width="${end?.9:.5}"/>`}).join('')}
+view.addEventListener('click',e=>{const m=e.target.closest('.mpic');if(!m)return;const r=m.getBoundingClientRect(),fx=(e.clientX-r.left)/r.width,fy=(e.clientY-r.top)/r.height,z=m.classList.toggle('z'),v=view.getBoundingClientRect();
+  if(z){view.scrollLeft=fx*m.offsetWidth-v.width/2;view.scrollTop=fy*m.offsetHeight-v.height/2}});
+async function page(id){pic(id);if(id==='list'){pg='list';drawChips(id);go.disabled=true;note.textContent='';return}
+  if(!homeApp&&!canPip()){pg=id;drawChips(id);return}
+  if(homeApp){pg=id;drawChips(id);go.disabled=false;note.textContent='會跳到 Safari，再按一次「放到子母畫面」。';return}
   if(pg===id&&vid.src){vid.play().catch(()=>{});return}pg=id;drawChips(id);go.disabled=true;note.textContent='載入中…';
   try{const u=await clip(id);if(pg!==id)return;vid.src=u;await vid.play().catch(()=>{});if(pg!==id)return;go.disabled=false;note.textContent=''}catch(e){if(pg===id){pg='';note.textContent='這張圖還沒下載過，有網路時再點一次。'}}}
-function pipOpen(a,b){const p=document.getElementById('mmPip');p.hidden=!homeApp&&!canPip();if(p.hidden)return;if(homeApp){vid.hidden=true;go.textContent='用 Safari 開子母畫面'}const r=a&&b?window.SUBWAY.route(a,b):null;page(r&&r.length?(r.length===1?'HMETSK'[r[0].a]:'simple'):pg||'all')}
+function pipOpen(a,b){const p=document.getElementById('mmPip');p.hidden=false;rt=a&&b?window.SUBWAY.along(a,b):[];vid.hidden=go.hidden=!homeApp&&!canPip();if(homeApp){vid.hidden=true;go.textContent='用 Safari 開子母畫面'}const r=a&&b?window.SUBWAY.route(a,b):null;page(r&&r.length?(r.length===1?'HMETSK'[r[0].a]:'all'):'all')}
 // iPhone 點地圖連結：先到地鐵圖頁面開子母畫面，再從那裡打開同一個地點或路線。可以在「每日」頁關掉
 const swBox=document.getElementById('pipSw'),swIn=swBox.querySelector('input');let swOn=true;try{swOn=localStorage.getItem('pip-first')!=='0'}catch(e){}
 const pipOK=()=>iPhone||homeApp||ios();swBox.hidden=!pipOK();swIn.checked=swOn;swIn.addEventListener('change',()=>{swOn=swIn.checked;try{localStorage.setItem('pip-first',swOn?'1':'0')}catch(e){}});
