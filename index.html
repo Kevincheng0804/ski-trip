@@ -88,6 +88,7 @@ body[data-view]:not([data-view=trip]) nav .sub{display:none}
 #startView{display:none}
 body:not([data-auth=ok]) #startView{display:block}
 body:not([data-auth=ok]) nav .main,body:not([data-auth=ok]) nav .sub,body:not([data-auth=ok]) #tripView,body:not([data-auth=ok]) .view{display:none!important}
+.mygrp{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:54px;text-align:left;font-size:17px;background:var(--leaf)}.mygrp span{overflow-wrap:anywhere}.mygrp small{opacity:.75;white-space:nowrap}
 .welcome{text-align:center;padding:28px 0 8px}
 .welcome h1{font-size:clamp(30px,8vw,42px)}
 </style>
@@ -726,15 +727,21 @@ const nameOf=id=>members[id]||(allNames[id]?allNames[id]+'（已離開）':'（�
 const errP='<p class="note err" style="margin:0;color:#b4473a"></p>';
 function setGate(html,open){document.body.dataset.auth=open?'ok':'no';gates.forEach(g=>{g.innerHTML=html});locked.forEach(l=>l.hidden=!open);if(!open&&typeof acct!=='undefined')renderAcct()}
 window.regate=()=>renderGate();
+// 我的團體：記在自己的帳號裡，換手機登入也看得到
+let myGroups={};
+const saveProf=(group,groups)=>{myGroups=groups||myGroups;return db.doc('data/users/'+me+'/lists').set({group,groups:myGroups,at:Date.now()})};
+const without=c=>{const g={...myGroups};delete g[c];return g};
+function noteGroup(){if(!G||!gExists||!myName)return;const o=myGroups[G];if(o&&o.name===gName&&o.me===myName)return;saveProf(G,{...myGroups,[G]:{name:gName,me:myName,at:(o&&o.at)||Date.now()}}).catch(()=>{})}
+function groupList(){const k=Object.keys(myGroups).sort((a,b)=>(myGroups[b].at||0)-(myGroups[a].at||0));return k.length?`<div class="card f"><h3 style="font-size:21px">我的團體</h3>${k.map(c=>`<button type="button" class="gbtn mygrp" data-act="go" data-c="${E(c)}"><span>${E(myGroups[c].name||c)}</span><small>${E(c)}・${E(myGroups[c].me||'')}</small></button>`).join('')}${errP}</div>`:''}
 function renderGate(){
   if(window.SIGNED_OUT)return setGate('<div class="card f" style="text-align:center"><h3 style="font-size:21px">先登入</h3><p style="margin:0">用 Google 帳號登入，換手機資料也還在。</p><button type="button" class="pbtn" data-act="login">用 Google 登入</button>'+errP+'</div>');
   if(!ready)return setGate('<div class="msg">連線中…</div>');
   if(!db||!me)return setGate('<div class="msg">連不上，請檢查網路後重新整理。</div>');
   if(!profLoaded||(G&&gExists===null))return setGate('<div class="msg">讀取中…</div>');
-  if(!G||!gExists)return setGate(`<form class="card f joinForm"><h3 style="font-size:21px">加入團體</h3><label>團體代碼<input class="in" name="c" required maxlength="6" autocapitalize="characters" placeholder="朋友給你的 6 碼代碼"></label><label>你的名字<input class="in" name="n" required maxlength="12" placeholder="例如：IC"></label><button class="pbtn">加入</button>${errP}</form>
+  if(!G||!gExists)return setGate(`${groupList()}<form class="card f joinForm"${Object.keys(myGroups).length?' style="margin-top:14px"':''}><h3 style="font-size:21px">用代碼加入團體</h3><label>團體代碼<input class="in" name="c" required maxlength="6" autocapitalize="characters" placeholder="朋友給你的 6 碼代碼"></label><label>你的名字<input class="in" name="n" required maxlength="12" placeholder="例如：IC"></label><button class="pbtn">加入</button>${errP}</form>
     <form class="card f newForm" style="margin-top:14px"><h3 style="font-size:21px">或是建立新團體</h3><label>團體名稱<input class="in" name="g" required maxlength="20" placeholder="例如：2027 滑雪三人組"></label><label>你的名字<input class="in" name="n" required maxlength="12" placeholder="例如：IC"></label><button class="gbtn">建立團體</button>${errP}</form>`);
   if(!myName)return setGate(`<form class="card f nameForm"><h3 style="font-size:21px">加入「${E(gName)}」</h3><label>你的名字<input class="in" name="n" required maxlength="12"></label><button class="pbtn">加入</button>${errP}</form>`);
-  setGate('',true);renderAcct();
+  setGate('',true);renderAcct();noteGroup();
 }
 const acct=$('nav .acct'),acctBtn=$('#acctBtn'),acctPanel=$('#acctPanel');
 function renderAcct(mode){
@@ -747,6 +754,7 @@ function renderAcct(mode){
      <div><small>我的名字</small><div style="font-size:19px">${E(myName)}</div></div>
      <div><small>團體代碼（給朋友加入用）</small><div class="code">${E(G)}</div></div>
      <button class="pbtn" data-act="copy">複製代碼</button>
+     <button class="gbtn" data-act="switch">切換團體</button>
      <div style="display:flex;gap:8px"><button class="gbtn" data-act="ren" style="flex:1">改名字</button><button class="gbtn" data-act="leave" style="flex:1">離開團體</button></div><button class="gbtn" data-act="logout">登出 Google</button>`;
 }
 acctBtn.addEventListener('click',()=>{const open=acctPanel.hidden;acctPanel.hidden=!open;acctBtn.setAttribute('aria-expanded',open);if(open)renderAcct()});
@@ -755,7 +763,7 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&!acctPanel.hidden){acctPanel
 async function joinWith(code,name,err){
   try{
     await db.doc(base0(code)+'/members/'+me).set({name,at:Date.now()});
-    await db.doc('data/users/'+me+'/lists').set({group:code,at:Date.now()});
+    await saveProf(code,{...myGroups,[code]:{name:(myGroups[code]||{}).name||'',me:name,at:Date.now()}});
   }catch(x){err.textContent=wErr(x)}
 }
 const base0=c=>'groups/'+c;
@@ -774,14 +782,16 @@ document.addEventListener('submit',async e=>{
     try{await db.doc(base()+'/members/'+me).set({name:n,at:Date.now()});renderAcct()}catch(x){err.textContent=wErr(x)}}
 });
 document.addEventListener('click',async e=>{
-  const a=e.target.dataset.act;if(!a)return;
+  const ab=e.target.closest('[data-act]'),a=ab&&ab.dataset.act;if(!a)return;
+  if(a==='go'){saveProf(ab.dataset.c).catch(x=>{const p=ab.parentNode.querySelector('.err');if(p)p.textContent=wErr(x)});return}
   if(a==='copy'){try{await navigator.clipboard.writeText(G);e.target.textContent='已複製 ✓'}catch(x){e.target.textContent='請手動抄：'+G}}
   if(a==='ren'){renderAcct('ren');acctPanel.querySelector('input').focus()}
   if(a==='back')renderAcct();
+  if(a==='switch'){acctPanel.hidden=true;acctBtn.setAttribute('aria-expanded','false');saveProf('').catch(()=>{});location.hash='trip'}
   if(a==='login'){const p=e.target.parentNode.querySelector('.err');p.textContent='';try{await window.googleLogin()}catch(x){p.textContent=x&&/popup-closed|cancelled/.test(x.code)?'':x&&x.code==='auth/popup-blocked'?'瀏覽器擋住了登入視窗，請允許彈出視窗後再試。':x&&x.code==='auth/unauthorized-domain'?'這個網址還沒加進 Firebase 的授權網域。':'登入失敗，請用 Safari 或 Chrome 打開再試。（'+((x&&x.code)||'')+'）'}}
   if(a==='logout'&&window.googleLogout)window.googleLogout();
-  if(a==='leave'){if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='確定離開？';return}
-    try{await db.doc(base()+'/members/'+me).update({left:true});await db.doc('data/users/'+me+'/lists').set({group:'',at:Date.now()})}catch(x){}}
+  if(a==='leave'){if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='離開後要代碼才能回來';return}
+    try{await db.doc(base()+'/members/'+me).update({left:true});await saveProf('',without(G))}catch(x){}}
 });
 renderGate();
 
@@ -1394,7 +1404,8 @@ window.cloudToggle=(key,nv)=>{if(!G||!db)return;const r=db.doc(base()+'/progress
   renderGate();
   db.doc('data/users/'+me+'/lists').onSnapshot(s=>{
     if(s.metadata.fromCache&&!s.exists&&!profLoaded)return;
-    profLoaded=true;const g=s.exists&&typeof s.data().group==='string'?s.data().group.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6):'';
+    profLoaded=true;{const o=s.exists&&s.data().groups;myGroups={};if(o&&typeof o==='object')for(const c in o)if(/^[A-Z0-9]{6}$/.test(c)&&o[c])myGroups[c]={name:String(o[c].name||'').slice(0,20),me:String(o[c].me||'').slice(0,12),at:+o[c].at||0}}
+    const g=s.exists&&typeof s.data().group==='string'?s.data().group.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6):'';
     if(g!==G){G=g;startGroup()}else renderGate();
   },()=>{profLoaded=true;renderGate()});
   initScan();
