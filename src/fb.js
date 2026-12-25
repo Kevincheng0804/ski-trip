@@ -74,14 +74,14 @@ new MutationObserver(l => l.forEach(m => m.addedNodes.forEach(fill))).observe(do
 /* ---- 小票辨識：交給 Apps Script → Gemini ---- */
 const err = (code, message) => Object.assign(new Error(message || code), { code });
 const sample = {
-  async scan(file, accurate) {
+  async scan(file, accurate, kind) {
     const pass = localStorage.getItem('scan-pass'); if (!pass) throw err('need_pass');
     if (!navigator.onLine) throw err('offline');
     const image = (await shrink(file, 1600, .85)).split(',')[1];
     const ac = new AbortController(), t = setTimeout(() => ac.abort(), accurate ? 150000 : 60000);
     let r;
     // 用純文字送，瀏覽器才不會先送一個 Apps Script 不支援的預檢請求
-    try { r = await (await fetch(SCAN_URL, { method: 'POST', body: JSON.stringify({ pass, image, accurate: !!accurate }), signal: ac.signal })).json(); }
+    try { r = await (await fetch(SCAN_URL, { method: 'POST', body: JSON.stringify({ pass, image, accurate: !!accurate, kind: kind || 'receipt' }), signal: ac.signal })).json(); }
     catch (e) { throw err('network'); } finally { clearTimeout(t); }
     if (!r || !r.ok) throw err(r && /通關碼/.test(r.message) ? 'bad_pass' : 'scan_failed', r && r.message);
     return r.data;

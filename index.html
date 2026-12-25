@@ -94,6 +94,8 @@ body:not([data-auth=ok]) nav .main,body:not([data-auth=ok]) nav .sub,body:not([d
 .ract{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:6px}.ract:empty{display:none}.ract .gbtn,.ract .pbtn{min-height:44px;font-size:15px}.ract .lkbtn{min-height:36px;padding:2px 0}.sure{background:var(--coral)!important}
 .pk.ro{cursor:default}.paybox{display:grid;gap:8px;background:var(--bg);border:3px solid var(--ink);border-radius:14px;padding:10px}.paybox .amt{font-size:24px}.paybox p{margin:0}.paybox p:empty{display:none}.paybox label{display:grid;gap:4px;font-size:14px}.pyw{background:#FBDAD5;border:3px solid #D64538;border-radius:14px;padding:10px}.pyw p{font-size:16px}.pyw .gbtn{flex:1 1 auto}
 .pay.hold{background:var(--yel);border-radius:12px;padding:8px 10px}.hnote{color:#4a4540}a[data-go^="x_"]{pointer-events:none;text-decoration:none}
+.pwr{display:flex;gap:8px;align-items:flex-end}.pwr>label:first-child{flex:1;min-width:0}.f .pcam{flex:none;width:54px;height:50px;border:3px solid var(--ink);border-radius:14px;background:#fff;display:grid;place-items:center;cursor:pointer;position:relative;padding:0}.f .pcam input{position:absolute;inset:0;border:0;padding:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}.pcam:focus-within{outline:3px solid var(--coral);outline-offset:2px}
+.pshot{display:flex;align-items:center;gap:10px}.pshot .rc{width:64px;height:64px}.pshot p{flex:1;margin:0}.poff{display:grid;gap:8px}.poff p{margin:0}.poff a.gbtn{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
 .pks{margin:6px 0}.pk{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 0;border-top:2px dashed #3E3A3933;cursor:pointer}.pk input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--ink)}.pk span{flex:1;min-width:0;overflow-wrap:anywhere}.pk small{display:block;opacity:.75;font-size:13px}.pk b{font-weight:400;font-size:17px}.pk.off{opacity:.55;cursor:default}.payb{width:100%;min-height:48px}.payb:disabled{opacity:.5}
 .rsay{margin:6px 0 0;font-size:14px}.rp.todo{background:#FFF6DD}.rp.rej,.rp.void{opacity:.65}.rp.rej .amt,.rp.void .amt{text-decoration:line-through}.rph.hot span{background:var(--yel)}.str{border-bottom:2px dashed #3E3A3933;padding:8px 0}
 .lkbtn{background:none;border:0;padding:8px 0;min-height:44px;text-align:left;text-decoration:underline;text-underline-offset:3px;font-size:14px;opacity:.75}
@@ -355,7 +357,7 @@ body[data-view]:not([data-view=trip]) #tripView{display:none}
 .more{border:3px dashed #3E3A3955;border-radius:16px;padding:8px 12px}
 .more summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-size:15px}
 .seg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-.seg label{display:block}.seg input{position:absolute;opacity:0}
+.seg label{display:block;position:relative}.f .seg input{position:absolute;inset:0;opacity:0;width:100%;height:100%;min-height:0;cursor:pointer}
 .seg span{display:flex;align-items:center;justify-content:center;min-height:44px;border:3px solid var(--ink);border-radius:14px;background:#fff;font-size:15px;text-align:center;padding:0 6px}
 .seg input:checked+span{background:var(--coral)}.seg input[value=in]:checked+span{background:var(--leaf)}
 .seg input:focus-visible+span{outline:3px solid var(--coral);outline-offset:3px}
@@ -525,18 +527,24 @@ body[data-view=days] #daysView{display:block}
     <div class="card">
       <form class="f" id="pForm">
         <div class="seg" role="radiogroup" aria-label="收支"><label><input type="radio" name="pType" value="out" checked><span>支出</span></label><label><input type="radio" name="pType" value="in"><span>收入（退稅、退款）</span></label></div>
-        <label>內容<input id="pWhat" required maxlength="40" placeholder="例如：纜車 1 日券、免稅退稅"></label>
+        <div class="pwr"><label>內容<input id="pWhat" required maxlength="60" placeholder="例如：纜車 1 日券、免稅退稅"></label>
+          <label class="pcam" id="pCam"><svg width="26" height="26" viewBox="0 0 34 34" stroke="#3E3A39" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h6l3-5h8l3 5h6v17H4z" fill="#A9D3E6"/><circle cx="17" cy="19" r="5.5" fill="#fff"/></svg><span class="sr">拍照辨識商品名稱</span><input type="file" id="pFile" accept="image/*"></label></div>
+        <div class="pshot" id="pShotBox" hidden><img class="rc" id="pThumb" alt="拍的照片"><p class="note" id="pNote" aria-live="polite"></p><button type="button" class="xbtn" id="pShotX" aria-label="拿掉照片">✕</button></div>
+        <div id="pPassBox" hidden style="display:flex;gap:8px"><input class="in" id="pPass" type="password" autocomplete="off" aria-label="小票辨識通關碼" placeholder="通關碼" style="flex:1;min-width:0"><button type="button" class="pbtn" id="pPassOk" style="flex:none">確定</button></div>
+        <button type="button" class="gbtn" id="pAgain" hidden>不對？用準確版再辨識一次</button>
+        <div id="pOff" class="poff" hidden><p class="note">也可以用手機離線辨識文字，再回來貼上：</p>
+          <div class="ebtn"><a class="gbtn" id="pShort" href="shortcuts://run-shortcut?name=%E5%B0%8F%E7%A5%A8%E9%9B%A2%E7%B7%9A" hidden>打開「小票離線」捷徑</a><button type="button" class="gbtn" id="pPaste">貼上文字</button></div>
+          <textarea class="in" id="pText" rows="2" aria-label="離線辨識的文字" placeholder="長按這裡貼上" hidden></textarea><div class="pplc" id="pLines"></div></div>
         <div class="two step" id="pStep2" hidden>
           <label>金額<input id="pAmt" type="number" inputmode="decimal" min="0" step="1" required></label>
           <label>幣別<select id="pCur"><option value="JPY">日圓 ¥</option><option value="TWD">台幣 NT$</option></select></label>
         </div>
         <div class="step" id="pStep3" hidden>
-          <details class="more"><summary>其他（可選）：分類、日期、收據照片</summary>
+          <details class="more"><summary>其他（可選）：分類、日期</summary>
             <div class="f" style="margin-top:10px">
               <input type="hidden" id="pSrc" value="self">
               <label>分類<select id="pCat"><option>其他</option><option>滑雪</option><option>交通</option><option>吃</option><option>住宿</option><option>購物</option><option>退稅</option></select></label>
               <label>日期<input id="pDate" type="date"></label>
-              <label>收據照片<input id="pFile" type="file" accept="image/*"></label>
             </div>
           </details>
           <button class="pbtn" id="pSave" style="margin-top:10px;width:100%">加入</button>
@@ -548,10 +556,10 @@ body[data-view=days] #daysView{display:block}
     <div class="card"><ul class="chk" id="pList" style="gap:0"></ul></div>
   </div>
 </div>
-<p class="note">「分帳」的項目是從分帳頁自動算出你那一份，分帳改了這裡會跟著變。花費只有你自己看得到。收據照片只有在你的花費裡會顯示。</p>
+<p class="note">「分帳」的項目是從分帳頁自動算出你那一份，分帳改了這裡會跟著變。花費只有你自己看得到。照片只有在你的花費裡會顯示。</p>
 </section></div>
 
-<div id="pView" class="lightbox" hidden><img alt="收據照片"><button class="pbtn" type="button">關閉</button></div>
+<div id="pView" class="lightbox" hidden><img alt="照片"><button class="pbtn" type="button">關閉</button></div>
 <script>
 {
 const LISTS = {
@@ -1265,19 +1273,50 @@ $('#pList').addEventListener('click',async e=>{
     db.collection(pbase()+'/shop').get().then(s=>s.docs.forEach(dd=>{if((dd.data()||{}).expId===id)db.doc(pbase()+'/shop/'+dd.id).update({bought:false,amount:0,expId:''}).catch(()=>{})})).catch(()=>{})}catch(err){}
 });
 $('#pView').addEventListener('click',()=>{$('#pView').hidden=true});
-function pSteps(){const w=$('#pWhat').value.trim(),a=$('#pAmt').value!=='';$('#pStep2').hidden=!w&&!a;$('#pStep3').hidden=!(w&&a)}
+function pSteps(){const w=$('#pWhat').value.trim(),a=$('#pAmt').value!=='';$('#pStep2').hidden=!w&&!a&&!pShot;$('#pStep3').hidden=!((w||pShot)&&a);$('#pWhat').required=!pShot}
+/* 拍照：照片直接跟這筆一起存；同時辨識名稱和價格，認不出來也可以只存照片 */
+let pShot=null,pAuto='',pCatA='';
+function setShot(f){if($('#pCat').value===pCatA)$('#pCat').value='其他';pCatA='';if($('#pThumb').src)URL.revokeObjectURL($('#pThumb').src);pShot=f;$('#pShotBox').hidden=!f;$('#pPassBox').hidden=$('#pAgain').hidden=$('#pOff').hidden=true;$('#pLines').innerHTML='';$('#pText').value='';$('#pText').hidden=true;$('#pNote').textContent='';
+  if(f)$('#pThumb').src=URL.createObjectURL(f);else $('#pThumb').removeAttribute('src');$('#pWhat').placeholder=f?'可以不填，只存照片':'例如：纜車 1 日券、免稅退稅';pSteps()}
+// 自己打過的字不會被蓋掉
+function pFill(name,price,cat){const w=$('#pWhat'),a=$('#pAmt');if(name&&(!w.value.trim()||w.value===pAuto)){w.value=pAuto=name.slice(0,60)}
+  if(price>0&&(a.value===''||a.dataset.auto===a.value)){a.value=a.dataset.auto=String(price);$('#pCur').value='JPY'}
+  if(cat&&$('#pCat').value==='其他'&&[...$('#pCat').options].some(o=>o.value===cat))$('#pCat').value=pCatA=cat;pSteps()}
+async function pScan(acc){const f=pShot,n=$('#pNote');if(!f)return;$('#pAgain').hidden=$('#pPassBox').hidden=true;
+  if(!sampleFn){n.textContent='照片會跟這筆一起存。';return}
+  n.textContent=acc?'用準確版辨識中，可能要 1～2 分鐘…':'辨識名稱中…可以先填金額';
+  try{const r=await sampleFn.scan(f,acc,'item');if(f!==pShot)return;
+    // 辨識程式還沒更新時，回來的是小票格式，也能用
+    const L=Array.isArray(r.items)?r.items.filter(x=>x.name&&x.name!=='看不清楚的品項'):null,name=L?(L.length===1?L[0].name:[r.store,L[0]&&L[0].name].filter(Boolean).join('：')):String(r.name||''),price=+(L?(r.total||(L.length===1?L[0].amount:0)):r.price)||0;
+    if(!name&&!price){n.textContent='看不出是什麼。可以自己填，或只存照片。';$('#pAgain').hidden=acc;return}
+    pFill(name,price,L?'':r.cat);n.textContent=name?(price?'名稱和金額已填好，請對一下。':'名稱已填好，照片上沒看到價格，請自己填金額。'):'只看到價格，名稱可以自己填或留空。';$('#pAgain').hidden=acc}
+  catch(x){if(f!==pShot)return;const c=x&&x.code;
+    if(c==='need_pass'||c==='bad_pass'){n.textContent=c==='need_pass'?'照片已放好。要辨識名稱的話，請輸入小票辨識的通關碼。':'通關碼不對，請重新輸入。';$('#pPassBox').hidden=false;return}
+    n.textContent=(c==='offline'?'現在沒有網路，不能翻譯名稱。':c==='scan_failed'||c==='unsupported_type'?(x.message||'辨識失敗。'):'連不上辨識服務。')+(c==='unsupported_type'?'':'填金額就可以只存照片。');$('#pAgain').hidden=c==='offline'||c==='unsupported_type';$('#pOff').hidden=c==='unsupported_type'}}
+$('#pFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(!f)return;setShot(f);pScan(false)});
+$('#pShotX').addEventListener('click',()=>setShot(null));
+$('#pAgain').addEventListener('click',()=>pScan(true));
+$('#pPassOk').addEventListener('click',()=>{const v=$('#pPass').value.trim();if(!v)return;try{localStorage.setItem('scan-pass',v)}catch(e){}$('#pPass').value='';pScan(false)});
+$('#pPass').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#pPassOk').click()}});
+$('#pShort').hidden=!/iPhone|iPad|iPod/.test(navigator.userAgent);
+// 離線的文字：列出每一行，點一下當成名稱；看得到價格就順便填
+function pLines(t){const L=[...new Set(String(t||'').split(/\n/).map(x=>x.trim()).filter(x=>x.length>1&&!/[¥￥]\s*\d|\d\s*円/.test(x)&&!/^[\d\s.,:：¥￥円%\/-]+$/.test(x)))].slice(0,12),m=/税込[^\d]{0,6}([\d,]+)/.exec(t)||/[¥￥]\s*([\d,]+)/.exec(t)||/([\d,]+)\s*円/.exec(t);
+  if(m)pFill('',+m[1].replace(/,/g,'')||0);$('#pLines').innerHTML=L.map(x=>`<button type="button" class="gbtn" data-pl="${E(x)}">${E(x)}</button>`).join('');$('#pNote').textContent=L.length?'點一行當成名稱。':'這段文字裡找不到名稱。'}
+$('#pPaste').addEventListener('click',async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){}if(t.trim())pLines(t);else{$('#pText').hidden=false;$('#pText').focus()}});
+$('#pText').addEventListener('input',e=>pLines(e.target.value));
+$('#pLines').addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;$('#pWhat').value=pAuto=b.dataset.pl.slice(0,60);pSteps()});
 $('#pWhat').addEventListener('input',pSteps);$('#pAmt').addEventListener('input',pSteps);
 document.querySelectorAll('input[name=pType]').forEach(r=>r.addEventListener('change',()=>{if(r.checked&&r.value==='in'&&$('#pCat').value==='其他')$('#pCat').value='退稅'}));
 $('#pForm').addEventListener('submit',async e=>{
   e.preventDefault();const err=$('#pForm .err'),btn=$('#pSave');
-  const body={what:$('#pWhat').value.trim(),amount:Math.max(0,+$('#pAmt').value||0),cur:$('#pCur').value,cat:$('#pCat').value,src:$('#pSrc').value,
+  const body={what:$('#pWhat').value.trim()||(pShot?'（看照片）':''),amount:Math.max(0,+$('#pAmt').value||0),cur:$('#pCur').value,cat:$('#pCat').value,src:$('#pSrc').value,
     type:document.querySelector('input[name=pType]:checked').value,date:$('#pDate').value||todayStr(),at:Date.now()};
   btn.disabled=true;err.textContent='';
   try{
-    const file=$('#pFile').files[0];
-    if(file&&assets){btn.textContent='上傳收據中…';const r=await assets.upload(file);body.rid=r.id}
+    const file=pShot;
+    if(file&&assets){btn.textContent='存照片中…';const r=await assets.upload(file);body.rid=r.id}
     await db.collection(pbase()+'/exp').add(body);
-    $('#pWhat').value='';$('#pAmt').value='';$('#pFile').value='';$('#pCat').value='其他';$('#pDate').value='';$('#pForm details').open=false;pSteps();$('#pWhat').focus();
+    $('#pWhat').value='';$('#pAmt').value='';setShot(null);$('#pCat').value='其他';$('#pDate').value='';$('#pForm details').open=false;pSteps();$('#pWhat').focus();
   }catch(x){err.textContent=x&&x.code==='unsupported_type'?x.message:wErr(x)}
   btn.disabled=false;btn.textContent='加入';
 });
@@ -1607,7 +1646,7 @@ window.cloudToggle=(key,nv)=>{if(!G||!db)return;const r=db.doc(base()+'/progress
     if(g!==G){G=g;startGroup()}else renderGate();
   },()=>{profLoaded=true;renderGate()});
   initScan();
-  backend.use('assets').then(a=>{assets=a;if(!a)$('#pFile').closest('label').hidden=true}).catch(()=>{$('#pFile').closest('label').hidden=true});
+  backend.use('assets').then(a=>{assets=a;if(!a)$('#pCam').hidden=true}).catch(()=>{$('#pCam').hidden=true});
 
 })();
 }
