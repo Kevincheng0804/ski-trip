@@ -93,6 +93,7 @@ body:not([data-auth=ok]) nav .main,body:not([data-auth=ok]) nav .sub,body:not([d
 .half .bdg{position:absolute;top:-9px;right:-6px;min-width:24px;height:24px;border-radius:99px;background:#d9534f;color:#fff;font-size:13px;display:grid;place-items:center;padding:0 5px;border:2px solid var(--ink)}.rp.on{background:#FFF6DD}
 .ract{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:6px}.ract:empty{display:none}.ract .gbtn,.ract .pbtn{min-height:44px;font-size:15px}.ract .lkbtn{min-height:36px;padding:2px 0}.sure{background:var(--coral)!important}
 .pk.ro{cursor:default}.paybox{display:grid;gap:8px;background:var(--bg);border:3px solid var(--ink);border-radius:14px;padding:10px}.paybox .amt{font-size:24px}.paybox p{margin:0}.paybox p:empty{display:none}.paybox label{display:grid;gap:4px;font-size:14px}.pyw{background:#FBDAD5;border:3px solid #D64538;border-radius:14px;padding:10px}.pyw p{font-size:16px}.pyw .gbtn{flex:1 1 auto}
+.pay.hold{background:var(--yel);border-radius:12px;padding:8px 10px}.hnote{color:#4a4540}a[data-go^="x_"]{pointer-events:none;text-decoration:none}
 .pks{margin:6px 0}.pk{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 0;border-top:2px dashed #3E3A3933;cursor:pointer}.pk input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--ink)}.pk span{flex:1;min-width:0;overflow-wrap:anywhere}.pk small{display:block;opacity:.75;font-size:13px}.pk b{font-weight:400;font-size:17px}.pk.off{opacity:.55;cursor:default}.payb{width:100%;min-height:48px}.payb:disabled{opacity:.5}
 .rsay{margin:6px 0 0;font-size:14px}.rp.todo{background:#FFF6DD}.rp.rej,.rp.void{opacity:.65}.rp.rej .amt,.rp.void .amt{text-decoration:line-through}.rph.hot span{background:var(--yel)}.str{border-bottom:2px dashed #3E3A3933;padding:8px 0}
 .lkbtn{background:none;border:0;padding:8px 0;min-height:44px;text-align:left;text-decoration:underline;text-underline-offset:3px;font-size:14px;opacity:.75}
@@ -885,14 +886,19 @@ const waitName=r=>{const o=oth(r);return !o||noAcc(o)?'其他成員':nameOf(o)};
 const rText=r=>`${nameOf(r.from)} 還給 ${nameOf(r.to)} ${yen(r.amount)}`;
 function ledger(){
   const rem={};[...meals].sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at).forEach(m=>{const sh=shares(m);for(const id in sh){if(id===m.payer||!(sh[id]>0))continue;const k=id+'|'+m.payer;(rem[k]=rem[k]||[]).push({m,left:sh[id]})}});
-  // 1：兩個人互相欠的先抵銷（從最早的帳開始抵）
+  const used={},cr={},last={};okR().sort((a,b)=>((!!b.mid&&b.mid!=='change')-(!!a.mid&&a.mid!=='change'))||a.at-b.at).forEach(r=>{const k=r.from+'|'+r.to,L=rem[k]||[];let x=r.amount;const u=used[r.id]=[];
+    const take=e=>{const t=Math.min(x,e.left);if(t>0){e.left-=t;x-=t;u.push([e.m,t])}};
+    if(r.mid!=='change'&&!r.mid.startsWith('x_')){ // 多給的和找回來的另外算，不拿去抵別的帳
+      const e=r.mid&&L.find(e=>e.m.id===r.mid);if(e)take(e);
+      for(const e of L){if(x<=0)break;take(e)}}
+    if(x>=.5){cr[k]=(cr[k]||0)+x;last[k]=r}});
+  // 還得比欠的多（先多給、之後找錢）→ 變成對方欠我一筆「多給的錢」
+  for(const k in cr){const [a,b]=k.split('|'),x=cr[k]-(cr[b+'|'+a]||0);if(x<.5)continue;const r=last[k],q=b+'|'+a;
+    (rem[q]=rem[q]||[]).push({m:{id:'x_'+b+'_'+a,title:nameOf(a)+' 多給的，要找回',date:r.date,at:r.at,payer:a,items:[{who:b,what:'找錢',amount:Math.round(x)}]},left:x})}
+  // 還款都扣完後，兩個人互相欠的再抵銷（從最早的帳開始抵）
   const drain=(L,x)=>{for(const e of L){if(x<=0)break;const t=Math.min(x,e.left);e.left-=t;x-=t}};
   for(const k in rem){const [a,b]=k.split('|');if(a>b)continue;const B=rem[b+'|'+a];if(!B)continue;const A=rem[k];
     const x=Math.min(A.reduce((s,e)=>s+e.left,0),B.reduce((s,e)=>s+e.left,0));drain(A,x);drain(B,x)}
-  const used={};okR().sort((a,b)=>(!!b.mid-!!a.mid)||a.at-b.at).forEach(r=>{const L=rem[r.from+'|'+r.to]||[];let x=r.amount;const u=used[r.id]=[];
-    const take=e=>{const t=Math.min(x,e.left);if(t>0){e.left-=t;x-=t;u.push([e.m,t])}};
-    if(r.mid){const e=L.find(e=>e.m.id===r.mid);if(e)take(e)}
-    for(const e of L){if(x<=0)break;take(e)}});
   return{rem,used};
 }
 const openOf=(a,b)=>(lg.rem[a+'|'+b]||[]).filter(e=>e.left>=.5);
@@ -1068,8 +1074,8 @@ function split(a,b){const P=picked(a,b),all=payable(a,b),pick=sumCan(P),max=sumC
 function paintPay(box){const [f,t]=box.dataset.paybox.split('|'),r=split(f,t),q=c=>box.querySelector(c),nm=nameOf(t),over=r.gift>0;
   q('.pyn').textContent=`勾了 ${r.n} 筆，要還 ${nm}`;q('.pys').textContent=yen(r.pick);const inp=q('input');if(document.activeElement!==inp||!amts.has(f+'|'+t))inp.value=amts.has(f+'|'+t)?amts.get(f+'|'+t):r.pick;
   q('.pyt').textContent=r.amt<=0||over?'':r.amt<r.pick?`少還 ${yen(r.pick-r.amt)}，會從最早的帳開始抵，剩下的還是欠他。`:r.amt>r.pick?`比勾選的多 ${yen(r.amt-r.pick)}，會先抵其他還沒還的帳。`:'';
-  q('.pyw').hidden=!over;if(over)q('.pyw p').textContent=`這樣會超過 ${yen(r.gift)}！你只欠 ${nm} ${yen(r.max)}，真的要送錢給他嗎？`;
-  const back=q('[data-pyback]');back.textContent='改回 '+yen(r.max);const g=q('.pyw [data-pay]');g.textContent=`對，多的 ${yen(r.gift)} 送他`;
+  q('.pyw').hidden=!over;if(over)q('.pyw p').textContent=`這樣會超過 ${yen(r.gift)}！你只欠 ${nm} ${yen(r.max)}，真的要送錢給他嗎？`;q('[data-pay=change]').textContent=`先多給，他之後找我 ${yen(r.gift)}`;
+  const back=q('[data-pyback]');back.textContent='改回 '+yen(r.max);const g=q('[data-pay=gift]');g.textContent=`對，多的 ${yen(r.gift)} 送他`;
   const b=q('.payb');b.hidden=over;b.disabled=r.amt<=0;b.textContent=r.amt>0?`我還了 ${yen(r.amt)}，送出等確認`:'請填金額'}
 // 一次勾好幾筆送出的，合成一張一起確認
 function batches(L){const M=new Map();L.forEach(r=>{const k=r.mid?[r.by,r.from,r.to,r.at,r.st,r.undoBy].join('|'):r.id;(M.get(k)||M.set(k,[]).get(k)).push(r)});return[...M.values()]}
@@ -1098,9 +1104,9 @@ $('#rPeople').addEventListener('click',async e=>{const b=e.target.closest('[data
   if(r.amt<=0)return;
   // 按下去的當下剛好變成超過（例如別人改了帳）：先讓他看到警告
   if(r.gift>0&&p.classList.contains('payb')){paintPay(box);return}
-  p.disabled=true;const at=Date.now(),d={from,to,date:todayStr(),by:me,at,ok:false},docs=r.parts.map(([m,amount])=>({...d,amount,mid:m.id}));if(r.gift>0)docs.push({...d,amount:r.gift,mid:'gift'});
+  p.disabled=true;const at=Date.now(),d={from,to,date:todayStr(),by:me,at,ok:false},docs=r.parts.map(([m,amount])=>({...d,amount,mid:m.id}));if(r.gift>0)docs.push({...d,amount:r.gift,mid:p.dataset.pay==='change'?'change':'gift'});
   try{await Promise.all(docs.map(x=>db.collection(base()+'/repays').add(x)));[...picks].forEach(x=>{if(x.startsWith(k+'|'))picks.delete(x)});amts.delete(k);
-    logIt(`提出還款（等確認）：${nameOf(from)} 還給 ${nameOf(to)} ${yen(r.amt)}（${[...r.parts.map(([m])=>mLabel(m)),...(r.gift>0?['多送 '+yen(r.gift)]:[])].join('、')}）`);renderRLists()}
+    logIt(`提出還款（等確認）：${nameOf(from)} 還給 ${nameOf(to)} ${yen(r.amt)}（${[...r.parts.map(([m])=>mLabel(m)),...(r.gift>0?[(p.dataset.pay==='change'?'先多給 ':'多送 ')+yen(r.gift)]:[])].join('、')}）`);renderRLists()}
   catch(x){p.disabled=false;err.textContent=wErr(x)}});
 $('#myPay').addEventListener('click',e=>{const b=e.target.closest('[data-side]');if(b)window.openRepay(b.dataset.side)});
 $('#rProxy').addEventListener('click',()=>{$('#rFrom').innerHTML=memberOpts('g_'+Object.keys(guests)[0],false);setRMode('proxy');fillTo('');sugAmt()});
@@ -1114,7 +1120,7 @@ function renderRepay(tr){lastTr=tr||[];const ae=document.activeElement;
   if(!($('#rForm').contains(ae)&&ae.tagName==='SELECT')){if(rMode==='proxy'){const f=$('#rFrom'),fv=members[f.value]?f.value:me;f.innerHTML=memberOpts(fv,false);fillTo($('#rTo').value)}else setRMode(rMode,$('#rWho').value)}
   renderRLists()}
 function renderRLists(){
-  const src=r=>{if(r.mid==='gift')return '多送的，不算還款';const m=r.mid&&meals.find(x=>x.id===r.mid);if(m)return E(mLabel(m));const u=lg.used[r.id]||[];return r.ok&&u.length?u.map(([mm,t])=>E(mLabel(mm))+' '+yen(t)).join('、'):'沒有指定哪一筆帳'};
+  const src=r=>{if(r.mid==='gift')return '多送的，不算還款';if(r.mid==='change')return '多給的，之後要找回';if(r.mid.startsWith('x_'))return '找回多給的錢';const m=r.mid&&meals.find(x=>x.id===r.mid);if(m)return E(mLabel(m));const u=lg.used[r.id]||[];return r.ok&&u.length?u.map(([mm,t])=>E(mLabel(mm))+' '+yen(t)).join('、'):'沒有指定哪一筆帳'};
   const who=id=>id===me?'我':E(nameOf(id));
   const inSettle=r=>settles.some(x=>x.status==='pending'&&x.repayIds.includes(r.id));
   const item=g=>{const r=g[0],ids=g.map(x=>x.id).join(','),sum=g.reduce((s,x)=>s+x.amount,0),inS=g.some(inSettle);let say='',act='';
@@ -1126,7 +1132,7 @@ function renderRLists(){
     else if(r.ok){act=party(r)&&!inS?btn(r,'undo','申請取消','lkbtn'):''}
     else if(r.st==='rej'){say='對方說不對，沒有成立';act=r.by===me?btn(r,'del','刪掉'):''}
     else say='雙方同意取消，不算數';
-    return `<li class="rp ${needMe(r)?'todo':r.st}"><div class="rpt"><span><b>${who(r.from)}</b> 還給 <b>${who(r.to)}</b></span><span class="amt">${yen(sum)}</span></div><div class="rpb"><small>${E(mdd(r.date))} 還款${g.length>1?`，共 ${g.filter(x=>x.mid!=='gift').length} 筆`:''}<br>${g.length>1?g.map(x=>src(x)+' '+yen(x.amount)).join('<br>'):src(r)}</small>${r.ok&&!r.undoBy?'<span class="tag" style="background:var(--leaf)">雙方已確認</span>':''}</div>${say?`<p class="rsay">${say}</p>`:''}${act?`<div class="ract">${act}</div>`:''}</li>`};
+    return `<li class="rp ${needMe(r)?'todo':r.st}"><div class="rpt"><span><b>${who(r.from)}</b> 還給 <b>${who(r.to)}</b></span><span class="amt">${yen(sum)}</span></div><div class="rpb"><small>${E(mdd(r.date))} 還款${g.length>1?`，共 ${g.filter(x=>x.mid!=='gift'&&x.mid!=='change').length} 筆`:''}<br>${g.length>1?g.map(x=>src(x)+' '+yen(x.amount)).join('<br>'):src(r)}</small>${r.ok&&!r.undoBy?'<span class="tag" style="background:var(--leaf)">雙方已確認</span>':''}</div>${say?`<p class="rsay">${say}</p>`:''}${act?`<div class="ract">${act}</div>`:''}</li>`};
   const out=rMode==='out',px=rMode==='proxy',other3=r=>r.from!==me&&r.to!==me,mineR=r=>px?other3(r):out?r.from===me:r.to===me||(other3(r)&&needMe(r));
   const L=repays.filter(mineR),todo=L.filter(needMe),wait=L.filter(r=>r.pend&&!needMe(r)),paid=L.filter(r=>r.ok&&!needMe(r)),dead=L.filter(r=>r.st==='rej'||r.st==='void');
   const sec=(t,l,hot)=>{const B=batches(l);return B.length?`<h4 class="rph${hot?' hot':''}">${t} <span>${B.length}</span></h4><ul class="rpl">${B.map(item).join('')}</ul>`:''};
@@ -1139,7 +1145,7 @@ function renderRLists(){
         return out?`<label class="pk${e.can?'':' off'}"><input type="checkbox" data-pick="${E(k)}"${e.can?picks.has(k)?' checked':'':' disabled'}>${body}</label>`:`<div class="pk ro">${body}</div>`}).join('')}</div>
       ${out?(picked(f,t).length?`<div class="paybox" data-paybox="${E(f+'|'+t)}"><div class="rpt"><span class="pyn"></span><span class="amt pys"></span></div>
         <label>實際還多少（日圓）<input class="in" type="number" inputmode="numeric" min="1" step="1"></label><p class="note pyt"></p>
-        <div class="pyw" role="alert" hidden><p></p><div class="ract"><button type="button" class="gbtn" data-pyback="1"></button><button type="button" class="gbtn" data-pay="1"></button></div></div>
+        <div class="pyw" role="alert" hidden><p></p><div class="ract"><button type="button" class="gbtn" data-pyback="1"></button><button type="button" class="gbtn" data-pay="change"></button><button type="button" class="gbtn" data-pay="gift"></button></div></div>
         <button type="button" class="pbtn payb" data-pay="1"></button><p class="note err" style="color:#b4473a"></p></div>`:'')
         :noAcc(x.id)&&L.some(e=>e.can>0)?`<button type="button" class="lkbtn" data-rp="${E(x.id)}">${on?'收起':E(nameOf(x.id))+' 沒有帳號，幫他記還款'}</button>`:''}</li>`}).join('')}</ul>`:`<div class="msg">${out?'不用還錢給任何人':'沒有人欠你錢'}</div>`);
   $('#rWait').innerHTML=sec('等我確認',todo,true);{const P=$('#rPeople');if(P._h!==pplH){const a=document.activeElement,fb=P.contains(a)&&a.type==='number'?a.closest('[data-paybox]').dataset.paybox:'',fc=P.contains(a)&&a.dataset.pick||'';P._h=pplH;P.innerHTML=pplH;P.querySelectorAll('[data-paybox]').forEach(paintPay);
@@ -1226,20 +1232,26 @@ async function runScan(f,acc){
 let mine=[],pf='all',assets=null;
 // 分帳頁裡「我的那份」自動算進花費（跟著分帳即時更新，不另外存）
 function splitRows(){if(!me)return[];return allMeals.map(m=>{const v=shares(m)[me]||0;return v>0?{id:'meal-'+m.id,what:m.title||'分帳',amount:Math.round(v),cur:'JPY',cat:'吃',src:'split',type:'out',date:m.date,at:m.at,auto:true,payer:m.payer}:null}).filter(Boolean)}
+// 還款時多送的（算收支）、多給還沒找的（黃色，不算進總額）
+function extraRows(){if(!me)return[];const R=allRepays.filter(r=>r.ok&&r.mid==='gift'&&(r.from===me||r.to===me)).map(r=>{const o=r.from===me;
+    return{id:'gift-'+r.id,what:o?'送給 '+nameOf(r.to):nameOf(r.from)+' 送的',amount:r.amount,cur:'JPY',cat:'送錢',src:'split',type:o?'out':'in',date:r.date,at:r.at,auto:true,note:'還款時多給的'}});
+  for(const k in lg.rem){const [a,b]=k.split('|');if(a!==me&&b!==me)continue;openOf(a,b).filter(e=>e.m.id.startsWith('x_')).forEach(e=>{const v=Math.round(e.left);
+    R.push({id:e.m.id,what:a===me?'要找給 '+nameOf(b)+' 的錢':nameOf(a)+' 要找我的錢',amount:v,cur:'JPY',cat:'找錢',src:'split',type:'out',hold:true,date:e.m.date,at:e.m.at,auto:true,note:a===me?`這是要還給 ${nameOf(b)} 的，先不算進總額`:`${nameOf(a)} 還沒找給我，先不算進總額`})})}
+  return R}
 function renderMine(){
   const net={},out={},inn={},cat={};
-  const all=[...mine,...splitRows()].sort((a,b)=>(b.date+String(b.at).padStart(15,'0')).localeCompare(a.date+String(a.at).padStart(15,'0')));
-  all.forEach(x=>{const sg=x.type==='in'?-1:1;net[x.cur]=(net[x.cur]||0)+sg*x.amount;
+  const all=[...mine,...splitRows(),...extraRows()].sort((a,b)=>(b.date+String(b.at).padStart(15,'0')).localeCompare(a.date+String(a.at).padStart(15,'0')));
+  all.forEach(x=>{if(x.hold)return;const sg=x.type==='in'?-1:1;net[x.cur]=(net[x.cur]||0)+sg*x.amount;
     if(x.type==='in')inn[x.cur]=(inn[x.cur]||0)+x.amount;else{out[x.cur]=(out[x.cur]||0)+x.amount;const k=(x.src==='split'?'分帳':'自己')+'|'+x.cur;cat[k]=(cat[k]||0)+x.amount}});
   const j=o=>Object.entries(o).map(([c,n])=>fmt(c,n)).join(' ＋ ')||'¥0';
   $('#pTotal').textContent=j(net);
   $('#pSum').textContent='支出 '+j(out)+'　收入 '+j(inn);
   $('#pCats').innerHTML=Object.entries(cat).map(([k,n])=>{const[c,cu]=k.split('|');return `<span class="tag" style="background:${c==='分帳'?'var(--yel)':'#fff'}">${E(c)}支出 ${fmt(cu,n)}</span>`}).join('');
   const list=all.filter(x=>pf==='all'||x.src===pf);
-  $('#pList').innerHTML=list.length?list.map(x=>`<li class="pay" style="font-size:16px">
+  $('#pList').innerHTML=list.length?list.map(x=>`<li class="pay${x.hold?' hold':''}" style="font-size:16px">
     ${x.rid?`<img class="rc" data-ph="${E(x.rid)}" alt="收據" data-rv="${E(x.rid)}" loading="lazy">`:''}
-    <span style="flex:1;min-width:8em">${E(x.what)}<br><small style="opacity:.75">${E(x.date)}・${E(x.cat)}・<b style="font-weight:400;background:${x.src==='split'?'var(--yel)':'var(--soft)'};padding:0 6px;border-radius:6px">${x.src==='split'?'分帳':'自己'}</b>${x.auto?`<br>${x.payer===me?'我先付的':E(nameOf(x.payer))+' 先付的'}・<a href="#meals">到分帳修改</a>`:''}</small></span>
-    <span class="amt" style="color:${x.type==='in'?'#3d7a2a':'inherit'}">${x.type==='in'?'+':'−'}${fmt(x.cur,x.amount)}</span>
+    <span style="flex:1;min-width:8em">${E(x.what)}<br><small style="opacity:.75">${E(x.date)}・${E(x.cat)}・<b style="font-weight:400;background:${x.src==='split'?'var(--yel)':'var(--soft)'};padding:0 6px;border-radius:6px">${x.src==='split'?'分帳':'自己'}</b>${x.note?`<br><span class="hnote">${E(x.note)}</span>`:x.auto?`<br>${x.payer===me?'我先付的':E(nameOf(x.payer))+' 先付的'}・<a href="#meals">到分帳修改</a>`:''}</small></span>
+    <span class="amt" style="color:${x.type==='in'?'#3d7a2a':'inherit'}">${x.hold?'':x.type==='in'?'+':'−'}${fmt(x.cur,x.amount)}</span>
     ${x.auto?'<span style="width:44px;flex:none"></span>':`<button class="xbtn" data-pdel="${E(x.id)}" aria-label="刪除 ${E(x.what)}">✕</button>`}</li>`).join(''):'<li class="msg">還沒有記錄</li>';
 }
 $('#pFilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pf=b.dataset.f;$('#pFilter').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b));renderMine()});
@@ -1560,7 +1572,7 @@ function startGroup(again){
   gUnsubs.push(db.collection(base()+'/repays').onSnapshot(s=>{
     allRepays=s.docs.map(d=>{const x=d.data()||{};return{id:d.id,from:String(x.from||''),to:String(x.to||''),amount:Math.round(+x.amount||0),mid:typeof x.mid==='string'?x.mid:'',date:String(x.date||''),at:+x.at||0,by:String(x.by||''),undoBy:String(x.undoBy||''),st:x.void?'void':x.rej?'rej':x.ok!==false?'ok':'pend',sid:String(x.sid||''),i:+x.i||0}}).filter(r=>r.from&&r.to&&r.amount>0).map(r=>({...r,ok:r.st==='ok',pend:r.st==='pend'})).sort((a,b)=>b.at-a.at);
     spays=allRepays.filter(r=>r.sid);allRepays=allRepays.filter(r=>!r.sid);
-    applySettles();renderMeals();
+    applySettles();renderMeals();renderMine();
   },()=>{}));
   gUnsubs.push(db.collection(base()+'/settles').onSnapshot(s=>{
     settles=s.docs.map(d=>{const x=d.data()||{};return{id:d.id,raw:x.status==='done'?'done':'pending',status:'pending',v:+x.v||1,by:String(x.by||''),transfers:Array.isArray(x.transfers)?x.transfers.map(t=>({from:String(t.from||''),to:String(t.to||''),amount:Math.round(+t.amount||0),paid:!!t.paid,paidBy:String(t.paidBy||''),paidAt:+t.paidAt||0})):[],mealIds:Array.isArray(x.mealIds)?x.mealIds.map(String):[],repayIds:Array.isArray(x.repayIds)?x.repayIds.map(String):[],at:+x.at||0}}).sort((a,b)=>b.at-a.at);
