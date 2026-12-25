@@ -732,6 +732,20 @@ const nameOf=id=>members[id]||(allNames[id]?allNames[id]+'（已離開）':'（�
 const errP='<p class="note err" style="margin:0;color:#b4473a"></p>';
 function setGate(html,open){document.body.dataset.auth=open?'ok':'no';gates.forEach(g=>{g.innerHTML=html});locked.forEach(l=>l.hidden=!open);if(!open&&typeof acct!=='undefined')renderAcct()}
 window.regate=()=>renderGate();
+// 讀不到成員名單，或名單裡沒有我：先用帳號裡記的名字自動接回去，真的沒有名字才問
+let memLoaded=false,healN=0,healing=false;
+async function heal(){
+  if(healing)return;const g=G,give=()=>{memLoaded=true;renderGate()};
+  if(healN>=3||!navigator.onLine)return give();
+  healing=true;healN++;
+  try{const s=await db.doc(base0(g)+'/members/'+me).get().catch(()=>null),d=s&&s.exists?s.data():null;
+    const name=(d&&d.name)||(myGroups[g]&&myGroups[g].me)||'';
+    if(!name){if(g===G)give();return}
+    if(!d||d.left)await db.doc(base0(g)+'/members/'+me).set({name,at:Date.now()});
+    await new Promise(r=>setTimeout(r,600*healN));
+    if(g===G)startGroup(true);
+  }catch(e){if(g===G)give()}finally{healing=false}
+}
 // 我的團體：記在自己的帳號裡，換手機登入也看得到
 let myGroups={};
 const saveProf=(group,groups)=>{myGroups=groups||myGroups;return db.doc('data/users/'+me+'/lists').set({group,groups:myGroups,at:Date.now()})};
@@ -745,6 +759,7 @@ function renderGate(){
   if(!profLoaded||(G&&gExists===null))return setGate('<div class="msg">讀取中…</div>');
   if(!G||!gExists)return setGate(`${groupList()}<form class="card f joinForm"${Object.keys(myGroups).length?' style="margin-top:14px"':''}><h3 style="font-size:21px">用代碼加入團體</h3><label>團體代碼<input class="in" name="c" required maxlength="6" autocapitalize="characters" placeholder="朋友給你的 6 碼代碼"></label><label>你的名字<input class="in" name="n" required maxlength="12" placeholder="例如：IC"></label><button class="pbtn">加入</button>${errP}</form>
     <form class="card f newForm" style="margin-top:14px"><h3 style="font-size:21px">或是建立新團體</h3><label>團體名稱<input class="in" name="g" required maxlength="20" placeholder="例如：2027 滑雪三人組"></label><label>你的名字<input class="in" name="n" required maxlength="12" placeholder="例如：IC"></label><button class="gbtn">建立團體</button>${errP}</form>`);
+  if(!myName&&!memLoaded)return setGate('<div class="msg">讀取中…</div>');
   if(!myName)return setGate(`<form class="card f nameForm"><h3 style="font-size:21px">加入「${E(gName)}」</h3><label>你的名字<input class="in" name="n" required maxlength="12"></label><button class="pbtn">加入</button>${errP}</form>`);
   setGate('',true);renderAcct();noteGroup();
 }
@@ -782,7 +797,7 @@ document.addEventListener('submit',async e=>{
   if(f.classList.contains('newForm')){e.preventDefault();const g=f.g.value.trim(),n=f.n.value.trim();if(!g||!n)return;
     try{let c=mkCode();for(let i=0;i<5;i++){const s=await db.doc(base0(c)).get();if(!s.exists)break;c=mkCode()}
       await db.doc(base0(c)).set({name:g,by:me,at:Date.now()});joinWith(c,n,err)}catch(x){err.textContent=wErr(x)}}
-  if(f.classList.contains('nameForm')){e.preventDefault();const n=f.n.value.trim();if(n)joinWith(G,n,err)}
+  if(f.classList.contains('nameForm')){e.preventDefault();const n=f.n.value.trim();if(n){await joinWith(G,n,err);if(!err.textContent&&!myName)startGroup()}}
   if(f.classList.contains('renForm')){e.preventDefault();const n=f.n.value.trim();if(!n)return;
     try{await db.doc(base()+'/members/'+me).set({name:n,at:Date.now()});renderAcct()}catch(x){err.textContent=wErr(x)}}
 });
@@ -1371,15 +1386,16 @@ function shopList(){
 
 /* ---- 團體資料的訂閱（換團體時重新訂閱） ---- */
 let gUnsubs=[];
-function startGroup(){
+function startGroup(again){
+  memLoaded=false;if(!again)healN=0;
   gUnsubs.forEach(u=>u());gUnsubs=[];window.applyDone&&window.applyDone(null);curTrip=null;tripLoaded=false;window.setTrip(null);mine=[];renderMine();regs={};allNames={};guests={};meals=[];repays=[];allMeals=[];allRepays=[];settles=[];autoOpen=false;myName=null;gName='';gExists=null;merge();
   if(!G){renderGate();return}
   renderGate();
   gUnsubs.push(db.doc(base()).onSnapshot(s=>{gExists=s.exists;gName=s.exists?String(s.data().name||'').slice(0,20):'';renderGate()},()=>{gExists=false;renderGate()}));
   gUnsubs.push(db.collection(base()+'/members').onSnapshot(s=>{
     regs={};allNames={};s.docs.forEach(d=>{const x=d.data()||{};if(typeof x.name!=='string')return;const n=x.name.slice(0,12);allNames[d.id]=n;if(!x.left)regs[d.id]=n});merge();
-    const had=!!myName;myName=regs[me]||null;renderGate();if(myName&&!had)resetForm();renderMeals();renderMine();
-  },()=>{}));
+    const had=!!myName;myName=regs[me]||null;if(myName){memLoaded=true;healN=0}else if(!s.metadata.fromCache){heal()}renderGate();if(myName&&!had)resetForm();renderMeals();renderMine();
+  },()=>heal()));
   gUnsubs.push(db.collection(base()+'/guests').onSnapshot(s=>{
     guests={};s.docs.forEach(d=>{const n=d.data()?.name;if(typeof n==='string')guests[d.id]=n.slice(0,12)});merge();renderMeals();renderMine();
   },()=>{}));
