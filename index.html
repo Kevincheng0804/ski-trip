@@ -99,6 +99,7 @@ body:not([data-auth=ok]) nav .main,body:not([data-auth=ok]) nav .sub,body:not([d
 .picb{flex:none;width:44px;height:44px;border:2px dashed #3E3A3966;border-radius:10px;background:none;display:grid;place-items:center;padding:0;cursor:pointer}.picb svg{width:22px;height:22px;opacity:.6}.picb.busy{animation:blink 1s steps(2) infinite}.pvb{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .mmp{display:flex;gap:10px;padding:8px 10px;border-bottom:2px dashed #3E3A3933;align-items:flex-start}.mmp[hidden]{display:none}.mmp video{width:104px;height:104px;flex:none;border:2px solid var(--ink);border-radius:10px;background:#FFFCF6;object-fit:cover}.mmp>div{flex:1;min-width:0;display:grid;gap:8px}.mmp p{margin:0;font-size:13px}.mmp p:empty{display:none}.mmp .pbtn{min-height:44px;font-size:15px;padding:0 10px}.mmc{display:flex;flex-wrap:wrap;gap:6px}.mmc button{border:2px solid var(--ink);border-radius:99px;background:#fff;min-height:34px;padding:0 10px;font:inherit;font-size:13px;color:inherit}.mmc button[aria-pressed=true]{background:var(--yel)}
 .fbb{display:grid;gap:10px}.fbl{min-height:48px;display:flex;align-items:center;justify-content:center;text-decoration:none;color:inherit}.fbl[hidden]{display:none}#pipSw{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}#pipSw[hidden]{display:none}#pipSw input{width:24px;height:24px;flex:none;accent-color:var(--ink)}
+.fromNow{display:inline-block;font-size:14px;padding:8px 4px;color:inherit;text-underline-offset:3px}
 .pks{margin:6px 0}.pk{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 0;border-top:2px dashed #3E3A3933;cursor:pointer}.pk input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--ink)}.pk span{flex:1;min-width:0;overflow-wrap:anywhere}.pk small{display:block;opacity:.75;font-size:13px}.pk b{font-weight:400;font-size:17px}.pk.off{opacity:.55;cursor:default}.payb{width:100%;min-height:48px}.payb:disabled{opacity:.5}
 .rsay{margin:6px 0 0;font-size:14px}.rp.todo{background:#FFF6DD}.rp.rej,.rp.void{opacity:.65}.rp.rej .amt,.rp.void .amt{text-decoration:line-through}.rph.hot span{background:var(--yel)}.str{border-bottom:2px dashed #3E3A3933;padding:8px 0}
 .lkbtn{background:none;border:0;padding:8px 0;min-height:44px;text-align:left;text-decoration:underline;text-underline-offset:3px;font-size:14px;opacity:.75}
@@ -408,7 +409,7 @@ body[data-view=days] #daysView{display:block}
 <div class="card" id="dayRoute" hidden></div>
 <div class="dnav"><a class="btn" id="dPrev" href="#day1" style="margin:0">← 前一天</a><a class="btn" id="dNext" href="#day1" style="margin:0">後一天 →</a></div>
 <label id="pipSw" hidden><input type="checkbox" checked> 開 Google 地圖前，先開地鐵圖</label>
-<p class="note">點圓點可以標記完成，團體裡大家看到的進度一樣。（第 27 版）</p>
+<p class="note">點圓點可以標記完成，團體裡大家看到的進度一樣。（第 28 版）</p>
 </section></div>
 
 <div class="wrap view" id="editView"><section>
@@ -1912,25 +1913,31 @@ function render(){
   // 每一程：從哪裡到哪裡，點了在 Google 地圖看怎麼去
   // 沒填地點的起點 → 用「目前位置」出發；目的地沒填地點 → 沒辦法導航，顯示錯誤
   const has=s=>!!String(s.map||'').trim();
-  const mk=(a,b,pmode)=>{const m=MODE[b.t]||(a.st&&b.st&&a.st!==b.st?'transit':pmode);return{a,b,m,hasA:has(a),noDest:!has(b),url:has(b)?'https://www.google.com/maps/dir/?api=1'+(has(a)?'&origin='+q(a):'')+'&destination='+q(b)+'&travelmode='+m:''}};
+  const mk=(a,b,pmode)=>{const m=MODE[b.t]||(a.st&&b.st?(a.st===b.st?'walking':'transit'):pmode);return{a,b,m,hasA:has(a),noDest:!has(b),url:has(b)?'https://www.google.com/maps/dir/?api=1'+(has(a)?'&origin='+q(a):'')+'&destination='+q(b)+'&travelmode='+m:''}};
   const legs=[];let pm='driving',no=0;
-  for(let k=1;k<route.length;k++){const l=mk(route[k-1],route[k],pm);pm=l.m;l.gone=k<=pre;if(!l.gone)l.no=++no;legs.push(l)}
+  // 第一個還沒去的地點：從目前位置出發（玩完刪掉前面的行程後，也才有路線可以去下一個）
+  if(route.length&&pre<0){const b=route[0],l=mk({_k:'now',what:'目前位置',map:''},b,b.st?'transit':'driving');l.now=true;l.no=++no;legs.push(l)}
+  for(let k=1;k<route.length;k++){const l=mk(route[k-1],route[k],pm);pm=MODE[route[k].t]||pm;l.gone=k<=pre;if(!l.gone)l.no=++no;legs.push(l)}
   // 中間被勾掉（跳過）的地點：原本經過它的路線留著，變灰放最下面
   const skipped=new Set(stops.filter((s,i)=>i>pre&&done.has(s._k)).map(s=>s._k));
-  if(skipped.size){let p2='driving';for(let k=1;k<stops.length;k++){const a=stops[k-1],b=stops[k],l=mk(a,b,p2);p2=l.m;if(skipped.has(a._k)||skipped.has(b._k)){l.gone=true;l.skip=true;legs.push(l)}}}
+  if(skipped.size){let p2='driving';for(let k=1;k<stops.length;k++){const a=stops[k-1],b=stops[k],l=mk(a,b,p2);p2=MODE[b.t]||p2;if(skipped.has(a._k)||skipped.has(b._k)){l.gone=true;l.skip=true;legs.push(l)}}}
   const nextI=legs.findIndex(l=>!l.gone);
-  const segBtns=`<ol class="legs">${legs.map((l,n)=>({l,n})).sort((x,y)=>x.l.gone-y.l.gone||x.n-y.n).map(({l,n})=>`<li data-a="${l.a._k}" data-b="${l.b._k}" class="${l.gone?'gone':''}${n===nextI&&done.size?' next':''}">${l.noDest?'<div class="legbtn noDest">':`<a class="legbtn" href="${l.url}" target="_blank" rel="noopener" data-pip="${esc(l.a.st||'')}|${esc(l.b.st||'')}" data-leg="${esc((l.hasA?short(l.a):'目前位置')+' → '+short(l.b))}">`}<span class="sn">${l.gone?(l.skip?'跳':'✓'):l.no}</span><span class="st">${l.hasA?esc(short(l.a)):`目前位置<small class="from">「${esc(short(l.a))}」沒填地點，從你現在的位置出發</small>`}<b class="arr">→</b>${esc(short(l.b))}<small>${l.noDest?'沒有目的地：請到「編輯每日行程」幫這一項填地點':`${esc(l.b.tm)}${l.b.tm?' 抵達・':''}${esc(l.b.tl||MT[l.m])}`}</small></span>${l.noDest?'<span class="tag nd">沒有目的地</span>':`<span class="tag sm-${l.m}">${MT[l.m]}</span>`}${l.noDest?'</div>':'</a>'}${!l.gone&&window.SUBWAY?window.SUBWAY.steps(l):''}</li>`).join('')}</ol>`;
-  const url=stops.length===1?'https://www.google.com/maps/search/?api=1&query='+q(stops[0]):'';
-  box.innerHTML=stops.length>1
+  const segBtns=`<ol class="legs">${legs.map((l,n)=>({l,n})).sort((x,y)=>x.l.gone-y.l.gone||x.n-y.n).map(({l,n})=>`<li data-a="${l.a._k}" data-b="${l.b._k}" class="${l.gone?'gone':''}${n===nextI&&done.size?' next':''}">${l.noDest?'<div class="legbtn noDest">':`<a class="legbtn" href="${l.url}" target="_blank" rel="noopener" data-pip="${esc(l.a.st||'')}|${esc(l.b.st||'')}" data-leg="${esc((l.hasA?short(l.a):'目前位置')+' → '+short(l.b))}">`}<span class="sn">${l.gone?(l.skip?'跳':'✓'):l.no}</span><span class="st">${l.now?'目前位置':l.hasA?esc(short(l.a)):`目前位置<small class="from">「${esc(short(l.a))}」沒填地點，從你現在的位置出發</small>`}<b class="arr">→</b>${esc(short(l.b))}<small>${l.noDest?'沒有目的地：請到「編輯每日行程」幫這一項填地點':`${esc(l.b.tm)}${l.b.tm?' 抵達・':''}${esc(l.b.tl||MT[l.m])}`}</small></span>${l.noDest?'<span class="tag nd">沒有目的地</span>':`<span class="tag sm-${l.m}">${MT[l.m]}</span>`}${l.noDest?'</div>':'</a>'}${n===nextI&&l.hasA&&!l.noDest?`<a class="fromNow" href="https://www.google.com/maps/dir/?api=1&destination=${q(l.b)}&travelmode=${l.m}" target="_blank" rel="noopener" data-pip="|${esc(l.b.st||'')}" data-leg="目前位置 → ${esc(short(l.b))}">不在「${esc(short(l.a))}」？從目前位置出發</a>`:''}${!l.gone&&!l.now&&window.SUBWAY?window.SUBWAY.steps(l):''}</li>`).join('')}</ol>`;
+  const url=!legs.length?'https://www.google.com/maps/search/?api=1&query='+q(stops[0]):'';
+  box.innerHTML=legs.length
    ?`<h3 style="font-size:21px">今天的路線</h3><p class="note" style="margin:4px 0 0">點一程，在 Google 地圖看怎麼去。</p>${segBtns}`
    :`<h3 style="font-size:21px">今天的地點</h3><a class="rbtn" href="${url}" target="_blank" rel="noopener">${esc(stops[0].what)}：在 Google 地圖開啟</a>`;
 }
-new MutationObserver(()=>{last='';render()}).observe(dayEl,{childList:true});
+new MutationObserver(()=>{last='';render();refreshPop()}).observe(dayEl,{childList:true});
 // 彈出框：點地點名稱後顯示跟它有關的路線
 const pop=document.createElement('div');pop.className='rtpop';pop.hidden=true;
 pop.innerHTML='<div class="rtbox" role="dialog" aria-modal="true" aria-labelledby="rtTitle"><h3 id="rtTitle"></h3><p class="note rtsub" style="margin:2px 0 0">點一程，在 Google 地圖看怎麼去</p><ol class="legs"></ol><button type="button" class="gbtn rtclose">關閉</button></div>';
 document.body.appendChild(pop);
-let popFrom=null;
+let popFrom=null,popId='';
+const hitsOf=k=>[...box.querySelectorAll('.legs>li')].filter(li=>li.dataset.a===k||li.dataset.b===k);
+// 彈出框開著的時候行程被改了：換成新的路線，那一項不見了就關掉
+function refreshPop(){if(pop.hidden||!popId)return;const d=[...dayEl.querySelectorAll('.dot')].find(x=>x.dataset.id===popId);if(!d){closePop();return}
+  const w=d.parentElement.querySelector('.what');openPop((w.firstChild&&w.firstChild.textContent||'').trim(),hitsOf(d.dataset.k),w)}
 function openPop(name,hits,from){popFrom=from;pop.querySelector('#rtTitle').textContent=name?'「'+name+'」的路線':'相關路線';
   const ol=pop.querySelector('.legs');ol.innerHTML=hits.length?hits.map(li=>li.outerHTML).join(''):'<li class="msg" style="display:block">這一項沒有相關的路線</li>';
   pop.querySelector('.rtsub').hidden=!hits.length;pop.hidden=false;pop.querySelector('.rtclose').focus()}
@@ -1942,7 +1949,7 @@ dayEl.addEventListener('click',e=>{
   if(e.target.closest('a,button'))return;const w=e.target.closest('.tl .what');if(!w)return;
   const k=w.parentElement.querySelector('.dot')?.dataset.k;if(k==null)return;
   render();
-  const hits=[...box.querySelectorAll('.legs li')].filter(li=>li.dataset.a===k||li.dataset.b===k);
+  const hits=hitsOf(k);popId=w.parentElement.querySelector('.dot').dataset.id;
   const name=(w.firstChild&&w.firstChild.textContent||'').trim();
   openPop(name,hits,w);
 });
@@ -2145,8 +2152,8 @@ let fbT=0;const stopFb=()=>clearTimeout(fbT);addEventListener('pagehide',stopFb)
 function watchJump(u,map){stopFb();fbT=setTimeout(()=>{if(document.hidden)return;const q=k=>fb.querySelector('[data-f='+k+']');q('s').href='x-safari-'+u;q('i').href=u;q('m').hidden=!map;if(map)q('m').href=map;fb.hidden=false},1800)}
 function jump(u){const a=document.createElement('a');a.href='x-safari-'+u;document.body.append(a);a.click();a.remove();watchJump(u,'')}
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://www.google.com/maps/"]');if(!a||!swOn||!pipOK()||a.closest('.fbb,.stp'))return; // 走到車站的步行連結照舊直接開
-  const map=a.href,[x,y]=(a.dataset.pip||'|').split('|'),r=x&&y?window.SUBWAY.route(x,y):null,near=y&&!x?window.SUBWAY.lines(y):[],l=r&&r.length===1?'HMETSK'[r[0].a]:near.length===1?near[0]:'simple',st=(r||[]).map(s=>'HMETSK'[s.a]).join('');
-  const u=pageUrl(l,{to:map,n:a.dataset.leg||'剛剛的地點',...(st?{x,y,s:st}:y?{y}:{})});
+  const map=a.href,[x,y]=(a.dataset.pip||'|').split('|'),r=x&&y?window.SUBWAY.route(x,y):null,near=y&&(!x||x===y)?window.SUBWAY.lines(y):[],l=r&&r.length===1?'HMETSK'[r[0].a]:near.length===1?near[0]:'simple',st=(r||[]).map(s=>'HMETSK'[s.a]).join('');
+  const u=pageUrl(l,{to:map,n:a.dataset.leg||'剛剛的地點',...(st?{x,y,s:st}:y?{x:x===y?x:'',y}:{})});
   // 直接把這個連結換成 Safari 的網址，讓系統當成一般連結打開，之後再換回來
   a.href=homeApp?'x-safari-'+u:u;if(homeApp){a.removeAttribute('target');watchJump(u,map)}setTimeout(()=>{a.href=map;a.target='_blank'},300)});
 chips.addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(b)page(b.dataset.pg)});

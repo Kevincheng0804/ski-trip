@@ -1,6 +1,6 @@
 // 離線可用：網頁本體先存在手機。改版時把 V 換掉，使用者會看到「有新版本」
 // 改版時，index.html「每日」頁最下面的「第幾版」也要一起改
-const V = 'v27';
+const V = 'v28';
 const SHELL = ['./', 'index.html', 'firebase.js', 'offline-scan.js', 'manifest.webmanifest', 'icon-192.png', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open('app-' + V).then(c => c.addAll(SHELL.map(u => new Request(u, { cache: 'reload' }))))));
 self.addEventListener('message', e => { if (e.data === 'go') self.skipWaiting(); });
