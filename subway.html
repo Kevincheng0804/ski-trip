@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>名古屋地鐵圖</title><meta name="robots" content="noindex"><meta name="theme-color" content="#FFFCF6"><link rel="icon" href="icon-192.png">
+<style>
+:root{--ink:#3E3A39;--bg:#FFFCF6;--yel:#F6D27A}*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "PingFang TC","Noto Sans TC",sans-serif;padding:max(14px,env(safe-area-inset-top)) 16px 28px}
+main{max-width:480px;margin:0 auto;display:grid;gap:12px}h1{font-size:22px;font-weight:500;margin:0}p{margin:0;font-size:14px}p:empty{display:none}
+video{width:100%;aspect-ratio:1;border:3px solid var(--ink);border-radius:18px;background:var(--bg);display:block}
+button,a.b{font:inherit;color:inherit;border:3px solid var(--ink);border-radius:14px;background:#fff;min-height:48px;padding:0 14px;display:flex;align-items:center;justify-content:center;text-decoration:none}
+#go{background:var(--yel);font-size:19px;min-height:60px}button:disabled{opacity:.5}
+#c{display:flex;flex-wrap:wrap;gap:8px}#c button{min-height:44px;border-width:2px;border-radius:99px;font-size:15px}#c button[aria-pressed=true]{background:var(--yel)}
+</style></head><body><main>
+<h1>名古屋地鐵圖</h1>
+<button id="go" disabled>放到子母畫面</button>
+<a class="b" id="map" href="https://www.google.com/maps" hidden>打開 Google 地圖</a>
+<p id="n" aria-live="polite"></p>
+<div id="c" role="group" aria-label="選路線圖"></div>
+<video id="v" muted loop playsinline webkit-playsinline preload="auto" aria-label="地鐵路線圖"></video>
+<p>全圖是示意圖，只標轉乘站和主要車站。</p>
+</main><script>
+const $=i=>document.getElementById(i),v=$('v'),go=$('go'),n=$('n'),PG=[['all','全圖'],['H','東山'],['M','名城'],['T','鶴舞'],['S','櫻通'],['E','名港'],['K','上飯田']];
+const ios=()=>typeof v.webkitSetPresentationMode==='function'&&v.webkitSupportsPresentationMode('picture-in-picture'),on=()=>v.webkitPresentationMode==='picture-in-picture'||document.pictureInPictureElement===v;
+const urls={};let pg='';
+async function clip(id){if(urls[id])return urls[id];const u='subway/'+id+'.mp4';let c=null,r=null;try{c=await caches.open('subway-1');r=await c.match(u)}catch(e){}
+  if(!r){r=await fetch(u);if(!r.ok)throw 0;if(c)try{await c.put(u,r.clone())}catch(e){}}
+  return urls[id]=URL.createObjectURL(new Blob([await r.arrayBuffer()],{type:'video/mp4'}))}
+async function page(id){pg=id;$('c').innerHTML=PG.map(([k,t])=>`<button type="button" data-pg="${k}" aria-pressed="${k===id}">${t}</button>`).join('');go.disabled=true;n.textContent='載入中…';
+  try{const u=await clip(id);if(pg!==id)return;v.src=u;await v.play().catch(()=>{});if(pg!==id)return;go.disabled=false;n.textContent=''}catch(e){if(pg===id)n.textContent='載不到圖，請連上網路後再點一次。'}}
+$('c').addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(b)page(b.dataset.pg)});
+go.addEventListener('click',async()=>{try{v.play().catch(()=>{});if(ios())v.webkitSetPresentationMode(on()?'inline':'picture-in-picture');else if(on())await document.exitPictureInPicture();else await v.requestPictureInPicture()}
+  catch(e){n.textContent='開不了子母畫面。請確認是用 Safari 打開這一頁。'}});
+const now=()=>{const o=on();go.textContent=o?'收回子母畫面':'放到子母畫面';$('map').hidden=!o;n.textContent=o?'好了，現在可以切到 Google 地圖。用兩指把小視窗拉大。':''};
+['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture'].forEach(x=>v.addEventListener(x,now));
+const q=new URLSearchParams(location.search).get('l');page(PG.some(p=>p[0]===q)?q:'all');
+</script></body></html>
