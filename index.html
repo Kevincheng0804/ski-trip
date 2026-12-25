@@ -462,6 +462,11 @@ body[data-view=days] #daysView{display:block}
           <div style="display:flex;gap:8px;align-items:center"><img id="scanThumb" class="rc" alt="小票" hidden><p class="note" id="scanNote" aria-live="polite" style="margin:0"></p></div>
           <div id="scanPassBox" hidden style="display:flex;gap:8px"><input class="in" id="scanPass" type="password" autocomplete="off" aria-label="小票辨識通關碼" placeholder="通關碼"><button type="button" class="pbtn" id="scanPassOk" style="flex:none">確定</button></div>
           <button type="button" class="gbtn" id="scanAgain" hidden>不對？用準確版再辨識一次</button>
+          <details class="more" id="offScan"><summary>連不上？貼上手機離線辨識的結果</summary>
+            <div class="f" style="margin-top:8px"><p class="note" style="margin:0">先用手機的「小票離線」捷徑辨識，它會自動複製結果，再回來按下面的按鈕。</p>
+            <button type="button" class="pbtn" id="offPaste">貼上並填入</button>
+            <textarea class="in" id="offText" rows="4" aria-label="離線辨識的結果" placeholder="或是長按這裡貼上"></textarea>
+            <button type="button" class="gbtn" id="offGo">用框裡的文字填入</button></div></details>
         </div>
         <label>誰先付錢<select id="mPayer"></select></label>
         <div>
@@ -1024,6 +1029,30 @@ $('#scanFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.
 $('#scanAgain').addEventListener('click',()=>{if(lastShot)runScan(lastShot,true)});
 $('#scanPassOk').addEventListener('click',()=>{const v=$('#scanPass').value.trim();if(!v)return;try{localStorage.setItem('scan-pass',v)}catch(e){}$('#scanPass').value='';$('#scanPassBox').hidden=true;if(lastShot)runScan(lastShot,false)});
 let scanRows=[];
+// 把辨識結果填進表單（線上、離線共用）
+function applyScan(r){
+    scanRows.forEach(x=>x.remove());scanRows=[]; // 再辨識一次時，換掉上次辨識的項目
+    const items=Array.isArray(r&&r.items)?r.items:[],shared=Array.isArray(r&&r.shared)?r.shared:[];
+    const num=v=>Math.round(+String(v).replace(/[^\d.-]/g,''))||0;
+    if(!items.length&&!shared.length){$('#scanNote').textContent='看不出品項，換一張清楚一點的照片試試。';return false}
+    if(!$('#mTitle').value.trim()&&r.store)$('#mTitle').value=String(r.store).slice(0,40);
+    if(/^\d{4}-\d{2}-\d{2}$/.test(r.date||''))$('#mDate').value=r.date;
+    const only=rowsEl.children.length===1&&!readRows().length;if(only)rowsEl.innerHTML='';
+    const nOld=rowsEl.children.length;
+    items.forEach(i=>addRow({who:'',what:String(i.name||'').slice(0,60),amount:num(i.amount)}));
+    shared.forEach(i=>addRow({who:'all',what:String(i.name||'服務費').slice(0,60),amount:num(i.amount)}));
+    const sum=[...items,...shared].reduce((s,i)=>s+num(i.amount),0),tot=num(r.total);
+    $('#scanNote').textContent=`辨識出 ${items.length} 項餐點${shared.length?`、${shared.length} 項大家平分的費用`:''}。請幫每一項選是誰吃的。`+(tot&&tot!==sum?`（小票總額 ¥${tot.toLocaleString('en-US')}，加總 ¥${sum.toLocaleString('en-US')}，請對一下）`:'');
+    scanRows=[...rowsEl.children].slice(nOld);
+    sumRows();updPeople();return true;
+}
+function offFill(t){
+  const r=String(t||'').trim()?window.parseOfflineScan(t):null;
+  if(!r){$('#scanNote').textContent='這段文字裡找不到品項和金額，請確認貼的是捷徑的結果。';return}
+  if(applyScan(r)){$('#scanNote').textContent+='（離線辨識比較容易出錯，存檔前請對一下）';$('#offText').value='';$('#offScan').open=false;$('#mRows').scrollIntoView({block:'center'})}
+}
+$('#offPaste').addEventListener('click',async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){}if(t.trim()){$('#offText').value=t;offFill(t)}else{$('#scanNote').textContent='讀不到剪貼簿，請長按下面的框貼上。';$('#offText').focus()}});
+$('#offGo').addEventListener('click',()=>offFill($('#offText').value));
 async function runScan(f,acc){
   if(!f||!sampleFn)return;const mode=editing;$('#scanAgain').hidden=true;
   const note=$('#scanNote'),btn=$('.scanbtn');btn.style.opacity=.6;btn.style.pointerEvents='none';
@@ -1034,22 +1063,9 @@ async function runScan(f,acc){
     const r=await sampleFn.scan(f,acc);
     await up;
     if(f!==lastShot||editing!==mode)return;
-    scanRows.forEach(x=>x.remove());scanRows=[]; // 再辨識一次時，換掉上次辨識的項目
-    const items=Array.isArray(r&&r.items)?r.items:[],shared=Array.isArray(r&&r.shared)?r.shared:[];
-    const num=v=>Math.round(+String(v).replace(/[^\d.-]/g,''))||0;
-    if(!items.length&&!shared.length){note.textContent='看不出品項，換一張清楚一點的照片試試。';return}
-    if(!$('#mTitle').value.trim()&&r.store)$('#mTitle').value=String(r.store).slice(0,40);
-    if(/^\d{4}-\d{2}-\d{2}$/.test(r.date||''))$('#mDate').value=r.date;
-    const only=rowsEl.children.length===1&&!readRows().length;if(only)rowsEl.innerHTML='';
-    const nOld=rowsEl.children.length;
-    items.forEach(i=>addRow({who:'',what:String(i.name||'').slice(0,60),amount:num(i.amount)}));
-    shared.forEach(i=>addRow({who:'all',what:String(i.name||'服務費').slice(0,60),amount:num(i.amount)}));
-    const sum=[...items,...shared].reduce((s,i)=>s+num(i.amount),0),tot=num(r.total);
-    note.textContent=`辨識出 ${items.length} 項餐點${shared.length?`、${shared.length} 項大家平分的費用`:''}。請幫每一項選是誰吃的。`+(tot&&tot!==sum?`（小票總額 ¥${tot.toLocaleString('en-US')}，加總 ¥${sum.toLocaleString('en-US')}，請對一下）`:'');
-    scanRows=[...rowsEl.children].slice(nOld);$('#scanAgain').hidden=acc;
-    sumRows();updPeople();
+    if(!applyScan(r))return;$('#scanAgain').hidden=acc;
   }catch(x){
-    const c=x&&x.code,saved='照片已經留著，可以先手動填，或晚點再辨識。';
+    const c=x&&x.code,saved='照片已經留著，可以先手動填，或用下面的離線辨識。';if(c==='offline'||c==='network')$('#offScan').open=true;
     note.textContent=c==='need_pass'?'第一次使用，請輸入小票辨識的通關碼。':c==='bad_pass'?'通關碼不對，請重新輸入。':c==='offline'?'現在沒有網路。'+saved:c==='unsupported_type'?x.message:c==='scan_failed'?(x.message||'辨識失敗。')+saved:'連不上辨識服務。'+saved;
     if(c==='need_pass'||c==='bad_pass'){$('#scanPassBox').hidden=false;$('#scanPass').focus()}else if(c!=='unsupported_type')$('#scanAgain').hidden=false;
   }finally{btn.style.opacity='';btn.style.pointerEvents=''}
@@ -1862,6 +1878,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-board]');i
 <style>.upbar{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:90;border:3px solid var(--ink);border-radius:999px;background:var(--yel);padding:8px 18px;min-height:48px;box-shadow:0 4px 0 var(--ink);white-space:nowrap}
 .offbar{position:fixed;left:0;right:0;bottom:0;z-index:78;background:var(--ink);color:#fff;text-align:center;font-size:13px;padding:4px}</style>
 <div class="offbar" id="offbar" hidden>沒有網路：可以照常看和改，連線後會自動同步</div>
+<script src="offline-scan.js"></script>
 <script type="module" src="firebase.js"></script>
 <script>
 {const o=document.getElementById('offbar'),f=()=>{o.hidden=navigator.onLine};addEventListener('online',f);addEventListener('offline',f);f();
