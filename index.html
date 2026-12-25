@@ -408,7 +408,7 @@ body[data-view=days] #daysView{display:block}
 <div class="card" id="dayRoute" hidden></div>
 <div class="dnav"><a class="btn" id="dPrev" href="#day1" style="margin:0">← 前一天</a><a class="btn" id="dNext" href="#day1" style="margin:0">後一天 →</a></div>
 <label id="pipSw" hidden><input type="checkbox" checked> 開 Google 地圖前，先開地鐵圖</label>
-<p class="note">點圓點可以標記完成，團體裡大家看到的進度一樣。（第 26 版）</p>
+<p class="note">點圓點可以標記完成，團體裡大家看到的進度一樣。（第 27 版）</p>
 </section></div>
 
 <div class="wrap view" id="editView"><section>
@@ -2135,12 +2135,14 @@ function pipOpen(a,b){const p=document.getElementById('mmPip');p.hidden=!homeApp
 // iPhone 點地圖連結：先到地鐵圖頁面開子母畫面，再從那裡打開同一個地點或路線。可以在「每日」頁關掉
 const swBox=document.getElementById('pipSw'),swIn=swBox.querySelector('input');let swOn=true;try{swOn=localStorage.getItem('pip-first')!=='0'}catch(e){}
 const pipOK=()=>iPhone||homeApp||ios();swBox.hidden=!pipOK();swIn.checked=swOn;swIn.addEventListener('change',()=>{swOn=swIn.checked;try{localStorage.setItem('pip-first',swOn?'1':'0')}catch(e){}});
-const pageUrl=(l,h)=>new URL('subway.html?l='+l,location.href).href+(h?'#'+new URLSearchParams(h):'');
+// 網址多一條斜線：避開 Safari 裡舊的離線快取，一定拿到最新的頁面。地點編碼後放在 ?d=，因為 # 後面的內容跳轉時可能會不見
+const b64=o=>btoa(String.fromCharCode(...new TextEncoder().encode(JSON.stringify(o)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const pageUrl=(l,h)=>location.origin+'/'+location.pathname.replace(/[^/]*$/,'')+'subway.html?l='+l+(h?'&d='+b64(h):'');
 // 沒跳成功時，給幾個備用的走法。多一條斜線的網址不屬於這個 App，iOS 會改用內建瀏覽器開
 const fb=document.createElement('div');fb.className='rtpop';fb.hidden=true;fb.innerHTML='<div class="rtbox fbb" role="dialog" aria-modal="true" aria-label="沒有跳到 Safari"><h3>沒有跳到 Safari？</h3><p class="note" style="margin:0">試試下面的方法。</p><a class="pbtn fbl" data-f="s">再試一次，用 Safari 開</a><a class="gbtn fbl" data-f="i" target="_blank" rel="noopener">在這裡打開地鐵圖</a><a class="gbtn fbl" data-f="m" target="_blank" rel="noopener">直接開 Google 地圖</a><button type="button" class="gbtn" data-f="x">關閉</button></div>';document.body.append(fb);
 fb.addEventListener('click',e=>{if(e.target===fb||e.target.closest('[data-f]'))setTimeout(()=>{fb.hidden=true},50)});
 let fbT=0;const stopFb=()=>clearTimeout(fbT);addEventListener('pagehide',stopFb);addEventListener('blur',stopFb);document.addEventListener('visibilitychange',()=>{if(document.hidden){stopFb();fb.hidden=true}});
-function watchJump(u,map){stopFb();fbT=setTimeout(()=>{if(document.hidden)return;const q=k=>fb.querySelector('[data-f='+k+']');q('s').href='x-safari-'+u;q('i').href=u.replace('/ski-trip/','//ski-trip/');q('m').hidden=!map;if(map)q('m').href=map;fb.hidden=false},1800)}
+function watchJump(u,map){stopFb();fbT=setTimeout(()=>{if(document.hidden)return;const q=k=>fb.querySelector('[data-f='+k+']');q('s').href='x-safari-'+u;q('i').href=u;q('m').hidden=!map;if(map)q('m').href=map;fb.hidden=false},1800)}
 function jump(u){const a=document.createElement('a');a.href='x-safari-'+u;document.body.append(a);a.click();a.remove();watchJump(u,'')}
 document.addEventListener('click',e=>{const a=e.target.closest('a[href^="https://www.google.com/maps/"]');if(!a||!swOn||!pipOK()||a.closest('.fbb,.stp'))return; // 走到車站的步行連結照舊直接開
   const map=a.href,[x,y]=(a.dataset.pip||'|').split('|'),r=x&&y?window.SUBWAY.route(x,y):null,near=y&&!x?window.SUBWAY.lines(y):[],l=r&&r.length===1?'HMETSK'[r[0].a]:near.length===1?near[0]:'simple',st=(r||[]).map(s=>'HMETSK'[s.a]).join('');

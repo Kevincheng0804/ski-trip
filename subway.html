@@ -18,7 +18,7 @@ button,a.b{font:inherit;color:inherit;border:3px solid var(--ink);border-radius:
 <button id="back" hidden>收回子母畫面</button>
 <div id="c" role="group" aria-label="選路線圖"></div>
 <video id="v" muted loop playsinline webkit-playsinline preload="auto" aria-label="地鐵路線圖"></video>
-<p>全圖有 87 個站，小視窗裡看簡圖或單一條線比較清楚。都是示意圖，距離不照比例。</p>
+<p>全圖有 87 個站，小視窗裡看簡圖或單一條線比較清楚。都是示意圖，距離不照比例。（第 27 版）</p>
 </main><script>
 const $=i=>document.getElementById(i),v=$('v'),go=$('go'),n=$('n'),PG=[['all','全圖'],['simple','簡圖'],['H','東山'],['M','名城'],['T','鶴舞'],['S','櫻通'],['E','名港'],['K','上飯田']];
 const ios=()=>typeof v.webkitSetPresentationMode==='function'&&v.webkitSupportsPresentationMode('picture-in-picture'),on=()=>v.webkitPresentationMode==='picture-in-picture'||document.pictureInPictureElement===v;
@@ -32,7 +32,8 @@ $('c').addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(b)p
 const tog=async()=>{try{v.play().catch(()=>{});if(ios())v.webkitSetPresentationMode(on()?'inline':'picture-in-picture');else if(on())await document.exitPictureInPicture();else await v.requestPictureInPicture()}
   catch(e){n.textContent='開不了子母畫面。請確認是用 Safari 打開這一頁。'}};go.addEventListener('click',tog);$('back').addEventListener('click',tog);
 // 從行程點過來的：記得剛剛那一段，開好子母畫面後直接打開同一段路線
-const H=new URLSearchParams(location.hash.slice(1)),to=/^https:\/\/www\.google\.com\/maps\//.test(H.get('to')||'')?H.get('to'):'',LN={H:'東山線',M:'名城線',E:'名港線',T:'鶴舞線',S:'櫻通線',K:'上飯田線'};
+let HD={};try{const d=new URLSearchParams(location.search).get('d');if(d)HD=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(d.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0))))}catch(e){}
+const H={get:k=>typeof HD[k]==='string'?HD[k]:''},to=/^https:\/\/www\.google\.com\/maps\//.test(H.get('to')||'')?H.get('to'):'',LN={H:'東山線',M:'名城線',E:'名港線',T:'鶴舞線',S:'櫻通線',K:'上飯田線'};
 if(to){$('h').textContent=(H.get('n')||'').slice(0,40);$('map').href=to;const s=[...(H.get('s')||'')].filter(k=>LN[k]);if(s.length)$('r').textContent=`地鐵 ${H.get('x')} → ${H.get('y')}：`+s.map(k=>LN[k]).join(' 轉 ');else if(H.get('y'))$('r').textContent='最近的地鐵站：'+H.get('y')}
 const now=()=>{const o=on();go.hidden=o;$('back').hidden=!o;const m=$('map');m.hidden=!o&&!to;m.className='b'+(o?'':' sk');m.textContent=o?(to?'2. 打開這段 Google 地圖':'打開 Google 地圖'):'不用地鐵圖，直接開 Google 地圖';go.textContent=to?'1. 放到子母畫面':'放到子母畫面';n.textContent=o?'地鐵圖會浮在 Google 地圖上，用兩指可以拉大。':''};now();
 ['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture'].forEach(x=>v.addEventListener(x,now));
