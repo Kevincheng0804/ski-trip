@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<base target="_top">
+<style>
+:root{color-scheme:light;--ink:#3E3A39;--yel:#F6D27A;--leaf:#B9DAA5}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:560px;padding:20px 16px 40px;background:#FFFCF6;color:var(--ink);font:16px/1.6 "PingFang TC","Noto Sans TC",sans-serif}
+h1{font-size:26px;font-weight:500;margin:0 0 12px}
+label{display:block;margin-bottom:12px}
+input[type=password]{display:block;width:100%;min-height:46px;font-size:16px;border:3px solid var(--ink);border-radius:14px;padding:8px 12px;background:#fff;color:inherit}
+.btn{display:block;text-align:center;background:var(--yel);border:3px solid var(--ink);border-radius:14px;padding:12px;cursor:pointer}
+button.btn{width:100%;margin-top:14px;font:inherit;color:inherit;background:#B9DAA5}
+.btn:focus-within{outline:3px solid #F2A497;outline-offset:3px}
+.btn input{position:absolute;opacity:0;width:1px;height:1px}
+.busy{opacity:.5;pointer-events:none}
+#msg{min-height:26px;margin:12px 0}
+#shot{max-width:100%;max-height:260px;display:block;margin:0 auto 12px;border-radius:12px}
+.card{background:#fff;border:3px solid var(--ink);border-radius:20px;padding:16px}
+.card h2{font-size:20px;font-weight:500;margin:0}
+.row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:2px dashed #3E3A3933}
+.row span:last-child{white-space:nowrap}
+.sh{background:#F1F8EC}
+.warn{color:#b4473a}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<h1>小票辨識測試</h1>
+<label>通關碼<input id="pass" type="password" autocomplete="off"></label>
+<label class="btn" id="btn">拍小票／選照片<input id="file" type="file" accept="image/*"></label>
+<p id="msg" aria-live="polite"></p>
+<img id="shot" alt="你選的小票" hidden>
+<div id="out" class="card" hidden></div>
+<button id="again" class="btn" type="button" hidden>金額或品名不對？用準確版再試（比較慢）</button>
+<script>
+const $=id=>document.getElementById(id);
+const yen=n=>(n<0?'−':'')+'¥'+Math.abs(n).toLocaleString('en-US');
+// 縮小成長邊 1600 的 JPEG：傳得快，字也夠清楚
+async function shrink(file){
+  const url=URL.createObjectURL(file),im=new Image();
+  await new Promise((ok,no)=>{im.onload=ok;im.onerror=()=>no(new Error('照片打不開，換一張試試。'));im.src=url});
+  const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');
+  c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);
+  c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(url);
+  return c.toDataURL('image/jpeg',.85);
+}
+let last='';
+const call=(p,b,a)=>new Promise((ok,no)=>google.script.run.withSuccessHandler(ok).withFailureHandler(no).scanReceipt(p,b,a));
+function row(name,amount,cls){const d=document.createElement('div');d.className='row '+(cls||'');for(const t of [name,yen(amount)]){const s=document.createElement('span');s.textContent=t;d.append(s)}return d}
+function p(text,cls){const e=document.createElement('p');e.textContent=text;e.className=cls||'';e.style.margin='10px 0 0';return e}
+$('file').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f)go(f,false)});
+$('again').addEventListener('click',()=>go(null,true));
+async function go(f,accurate){
+  if(!$('pass').value){$('msg').textContent='先輸入通關碼。';$('pass').focus();return}
+  $('out').hidden=true;$('again').hidden=true;$('btn').classList.add('busy');$('msg').textContent=accurate?'用準確版辨識中，可能要 1～2 分鐘…':'辨識中…';
+  const t0=Date.now();
+  try{
+    if(f)last=await shrink(f);const src=last;$('shot').src=src;$('shot').hidden=false;
+    const r=await call($('pass').value,src.split(',')[1],accurate);
+    if(!r||!r.ok){$('msg').textContent=((r&&r.message)||'沒有收到結果。')+(r&&r.tried.length?'（'+r.tried.join('、')+'）':'');return}
+    const d=r.data,sum=[...d.items,...d.shared].reduce((s,x)=>s+x.amount,0),o=$('out');
+    $('msg').textContent='完成，花了 '+((Date.now()-t0)/1000).toFixed(1)+' 秒（'+[...r.tried,r.model+' 成功'].join('、')+'）';
+    const h=document.createElement('h2');h.textContent=d.store||'（看不出店名）';
+    o.replaceChildren(h,p(d.date||'（看不出日期）'),...d.items.map(x=>row(x.name,x.amount)),...d.shared.map(x=>row('大家平分：'+x.name,x.amount,'sh')),row('小票總額',d.total),
+      p(sum===d.total?'品項加總和總額一致。':'品項加總是 '+yen(sum)+'，和總額不同，請對一下。',sum===d.total?'':'warn'));
+    o.hidden=false;$('again').hidden=accurate;
+  }catch(x){$('msg').textContent='失敗：'+((x&&x.message)||'連不上，請檢查網路。')}
+  finally{$('btn').classList.remove('busy')}
+}
+</script>
+</body>
+</html>
