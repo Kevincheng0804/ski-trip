@@ -44,7 +44,7 @@ function raw(lines){
   for(const l of lines){
     if(!date){const d=isoDate(l);if(d){date=d;continue}}
     const q=price(l),jp=/[\u3040-\u30ff\u4e00-\u9fff\uff66-\uff9f]/;
-    if(!q||!q.name||!(q.yen||DISC.test(q.name))){if(!store&&!rows.length&&!date&&jp.test(l)&&!/領|検索|〒|丁目|番地/.test(l))store=l.slice(0,40);continue}
+    if(!q||!/\p{L}/u.test(q.name)||!(q.yen||DISC.test(q.name))){if(!store&&!rows.length&&!date&&jp.test(l)&&!/領|検索|〒|丁目|番地/.test(l))store=l.slice(0,40);continue}
     const n=q.name.replace(/\s+/g,' ');
     if(Math.abs(q.v)>999999)continue;
     if(TOTAL.test(n)&&!/点/.test(n)){total=total||q.v;continue}
@@ -62,11 +62,17 @@ function raw(lines){
 }
 // 品名、金額被拆成兩欄（iPhone 常這樣）：前 k 個金額加起來剛好等於下一個金額，那個就是總額
 function columns(lines){
-  const only=/^[^\d@]{0,2}[¥\\]\s*-?\d[\d,.\s]*[)）]?\s*(?:内|外|軽|※|\*)*$|^-?\d{1,3}(?:,\d{3})+\s*(?:円|内|外|軽|※|\*)*$|^\d+\s*(?:円|内)$/;
-  const amounts=[];lines.forEach(l=>{if(only.test(l)&&!/^@/.test(l)){const v=num(l.replace(/[,.\s]/g,''));if(v<=999999)amounts.push(v)}});
-  let k=0,sum=0,total=0;
-  for(let i=0;i<amounts.length-1;i++){sum+=amounts[i];if(sum>0&&amounts[i+1]===sum){k=i+1;total=sum;break}}
-  if(!k)return null;
+  // 「¥」常被認成 · • * Y 羊 之類的符號，所以只要是「最多兩個怪字＋金額」就算
+  const only=/^(?!.*[@×xX％%:\/])\D{0,3}?-?(?:\d{1,3}(?:\s?[,.]\s?\d{3})+)\D{0,2}$|^\D{0,2}[¥\\]\s*\d+\D{0,2}$|^\d+\s*(?:円|内)$/;
+  const val=l=>num(l.replace(/[^\d-]/g,''));
+  const amounts=lines.filter(l=>only.test(l)).map(val).filter(v=>v<=999999);
+  const units=lines.map(l=>/^\D{0,2}(\d{1,3}(?:\s?[,.]\s?\d{3})+|\d{2,3})\s*[×xX]\s*(\d{0,2})\s*$/.exec(l)).filter(Boolean).map(m=>val(m[1])*(+m[2]||1));
+  let list=null,total=0;
+  for(let i=0,sum=0;i<amounts.length-1;i++){sum+=amounts[i];if(sum>0&&amounts[i+1]===sum){list=amounts.slice(0,i+1);total=sum;break}}
+  if(!list&&units.length){const u=units.reduce((x,y)=>x+y,0);if(amounts.includes(u)){list=units;total=u}} // 小計漏抓時，用「@單價×數量」補
+  let short=false;
+  if(!list){const t=amounts.find((v,i)=>amounts.indexOf(v)!==i&&v===Math.max(...amounts));if(!t)return null;list=amounts.slice(0,amounts.indexOf(t));total=t;short=true;if(!list.length)return null}
+  const k=list.length;
   const di=lines.findIndex(l=>isoDate(l)),names=[];
   for(const l of lines.slice(di+1)){
     if(only.test(l))continue;if(/^(?:商品)?合\s*計|^TOTAL|^小\s*計|^お預/i.test(l))break;
@@ -77,9 +83,9 @@ function columns(lines){
   const use=names.length===k?names:jp.length===k?jp:null;
   const head=lines.slice(0,di<0?0:di).find(l=>/[\u3040-\u30ff\u4e00-\u9fff]{2,}/.test(l)&&!/伝票|伍票|領|検索|丁目|番地|〒|SLIP/i.test(l));
   const co=lines.find(l=>/株式会社|有限会社/.test(l));
-  return{store:(head||co||'').slice(0,40),date:di<0?'':isoDate(lines[di]),unsure:!use,total,shared:[],
-    items:amounts.slice(0,k).map((v,i)=>({name:use?use[i]:'品項 '+(i+1),amount:v})).filter(x=>x.amount!==0)};
+  return{store:(head||co||'').slice(0,40),date:di<0?'':isoDate(lines[di]),unsure:!use&&!short,total,shared:[],
+    items:list.map((v,i)=>({name:use?use[i]:'品項 '+(i+1),amount:v})).filter(x=>x.amount!==0)};
 }
 const okSum=r=>r&&r.total>0&&add(r.items)+add(r.shared)===r.total;
-root.parseOfflineScan=t=>{const lines=half(t).replace(/```\w*/g,'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);const t1=table(lines);if(t1)return t1;const r=raw(lines);return okSum(r)?r:columns(lines)||r};
+root.parseOfflineScan=t=>{const lines=half(t).replace(/```\w*/g,'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);const t1=table(lines);if(t1)return t1;const r=raw(lines);if(okSum(r))return r;const c=columns(lines);return c&&(okSum(c)||!r)?c:r||c};
 })(typeof window==='undefined'?module.exports:window);

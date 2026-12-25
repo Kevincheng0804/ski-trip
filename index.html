@@ -817,7 +817,7 @@ function sumRows(){$('#mSum').textContent=yen(readRows().reduce((s,x)=>s+x.amoun
 rowsEl.addEventListener('input',sumRows);
 rowsEl.addEventListener('click',e=>{if(e.target.classList.contains('xbtn')){e.target.parentElement.remove();sumRows()}});
 $('#mAddRow').onclick=()=>addRow({});
-function resetForm(){editing=null;mRid='';lastShot=null;scanRows=[];$('#scanAgain').hidden=true;$('#scanPassBox').hidden=true;mPeopleSel=null;setTimeout(()=>updPeople(),0);$('#scanNote').textContent='';$('#scanThumb').hidden=true;$('#mealForm').reset();$('#mDate').value=todayStr();rowsEl.innerHTML='';addRow({});$('#mfTitle').textContent='新增一筆';$('#mCancel').hidden=true;$('#mPayer').innerHTML=memberOpts(me,false);$('#mealForm .err').textContent=''}
+function resetForm(){editing=null;$('#offText').value='';$('#offScan').open=false;mRid='';lastShot=null;scanRows=[];$('#scanAgain').hidden=true;$('#scanPassBox').hidden=true;mPeopleSel=null;setTimeout(()=>updPeople(),0);$('#scanNote').textContent='';$('#scanThumb').hidden=true;$('#mealForm').reset();$('#mDate').value=todayStr();rowsEl.innerHTML='';addRow({});$('#mfTitle').textContent='新增一筆';$('#mCancel').hidden=true;$('#mPayer').innerHTML=memberOpts(me,false);$('#mealForm .err').textContent=''}
 $('#mCancel').onclick=resetForm;
 function shares(m){
   const out={},named=new Set(m.items.filter(i=>i.who!=='all').map(i=>i.who));
@@ -1049,7 +1049,7 @@ function applyScan(r){
 function offFill(t){
   const r=String(t||'').trim()?window.parseOfflineScan(t):null;
   if(!r){$('#scanNote').textContent='這段文字裡找不到品項和金額，請確認貼的是捷徑的結果。';return}
-  if(applyScan(r)){$('#scanNote').textContent+=r.unsure?'（金額有對上總額，但品名對不起來，請自己看小票填）':'（離線辨識比較容易出錯，存檔前請對一下）';$('#offText').value='';$('#offScan').open=false;$('#mRows').scrollIntoView({block:'center'})}
+  if(applyScan(r)){$('#scanNote').textContent+=r.unsure?'（金額有對上總額，但品名對不起來，請自己看小票填）':'（離線辨識比較容易出錯，存檔前請對一下）';$('#offScan').open=false;$('#mRows').scrollIntoView({block:'center'})}
 }
 $('#offPaste').addEventListener('click',async()=>{let t='';try{t=await navigator.clipboard.readText()}catch(e){}if(t.trim()){$('#offText').value=t;offFill(t)}else{$('#scanNote').textContent='讀不到剪貼簿，請長按下面的框貼上。';$('#offText').focus()}});
 $('#offGo').addEventListener('click',()=>offFill($('#offText').value));
