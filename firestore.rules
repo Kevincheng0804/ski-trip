@@ -26,8 +26,66 @@ service cloud.firestore {
         allow read: if isMember(g);
         allow create: if isMember(g) && request.resource.data.by == request.auth.uid;
       }
+      // 還款：一方提出、另一方確認才成立；成立後要雙方同意才能取消
+      match /repays/{id} {
+        // 沒有帳號的人：代加成員，或已經離開的人
+        function noAccount(u) {
+          let p = /databases/$(db)/documents/groups/$(g)/members/$(u);
+          return u.matches('g_.*') || !exists(p) || get(p).data.get('left', false) == true;
+        }
+        // 提出者以外的那一方；兩邊都不是提出者時為空
+        function other(d) { return d.by == d.from ? d.to : (d.by == d.to ? d.from : ''); }
+        function canAnswer(d) {
+          return other(d) == request.auth.uid || other(d) == '' || noAccount(other(d));
+        }
+        function isParty(d) {
+          return request.auth.uid == d.from || request.auth.uid == d.to || noAccount(d.from) || noAccount(d.to);
+        }
+        function only(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+        function pending(d) { return d.ok == false && d.get('rej', false) == false; }
+        function active(d) { return d.ok == true && d.get('void', false) == false; }
+
+        allow read: if isMember(g);
+        allow create: if isMember(g)
+          && request.resource.data.keys().hasOnly(['from', 'to', 'amount', 'mid', 'date', 'by', 'at', 'ok', 'sid', 'i'])
+          && request.resource.data.by == request.auth.uid
+          && request.resource.data.ok == false
+          && request.resource.data.amount is number && request.resource.data.amount > 0
+          && request.resource.data.from != request.resource.data.to
+          && (request.auth.uid == request.resource.data.from || request.auth.uid == request.resource.data.to
+              || (noAccount(request.resource.data.from) && noAccount(request.resource.data.to)));
+        allow update: if isMember(g) && (
+          // 確認
+          (pending(resource.data) && only(['ok', 'okAt', 'okBy']) && request.resource.data.ok == true
+            && request.resource.data.okBy == request.auth.uid && canAnswer(resource.data))
+          // 退回
+          || (pending(resource.data) && only(['rej', 'rejAt', 'rejBy']) && request.resource.data.rej == true
+            && request.resource.data.rejBy == request.auth.uid && canAnswer(resource.data))
+          // 申請取消
+          || (active(resource.data) && only(['undoBy']) && resource.data.get('undoBy', '') == ''
+            && request.resource.data.undoBy == request.auth.uid && isParty(resource.data))
+          // 收回申請，或不同意取消
+          || (active(resource.data) && only(['undoBy']) && resource.data.get('undoBy', '') != ''
+            && request.resource.data.undoBy == '' && isParty(resource.data))
+          // 同意取消：不能是申請的那個人（對方沒有帳號時除外）
+          || (active(resource.data) && only(['void', 'voidAt', 'voidBy']) && resource.data.get('undoBy', '') != ''
+            && request.resource.data.void == true && request.resource.data.voidBy == request.auth.uid
+            && isParty(resource.data)
+            && (resource.data.undoBy != request.auth.uid || noAccount(resource.data.from) || noAccount(resource.data.to)))
+        );
+        // 只有提出的人能收回，而且要還沒成立
+        allow delete: if isMember(g) && resource.data.ok == false && resource.data.by == request.auth.uid;
+      }
+      // 一鍵結清：內容不能改，只有發起的人能在完成前取消
+      match /settles/{id} {
+        allow read: if isMember(g);
+        allow create: if isMember(g) && request.resource.data.by == request.auth.uid && request.resource.data.status == 'pending';
+        allow update: if isMember(g) && resource.data.status == 'pending' && request.resource.data.status == 'done'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'doneAt']);
+        allow delete: if isMember(g) && resource.data.status == 'pending' && resource.data.by == request.auth.uid;
+      }
       match /{col}/{id} {
-        allow read, write: if col in ['guests', 'meals', 'repays', 'settles', 'todos', 'progress', 'trip'] && isMember(g);
+        allow read, write: if col in ['guests', 'meals', 'todos', 'progress', 'trip'] && isMember(g);
       }
     }
 

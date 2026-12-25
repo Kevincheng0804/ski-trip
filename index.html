@@ -91,9 +91,11 @@ body:not([data-auth=ok]) nav .main,body:not([data-auth=ok]) nav .sub,body:not([d
 .halves{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}.half{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:3px solid var(--ink);border-radius:16px;background:#fff;box-shadow:0 3px 0 var(--ink);padding:10px 12px;font-size:15px;line-height:1.45}
 .half .hl2{font-size:14px;overflow-wrap:anywhere}.half .hot{background:#FFF6DD;border:2px solid var(--ink);border-radius:8px;padding:0 6px;margin-top:4px}.half .go{margin-top:auto;padding-top:8px;font-size:14px;text-decoration:underline;text-underline-offset:3px}
 .half .bdg{position:absolute;top:-9px;right:-6px;min-width:24px;height:24px;border-radius:99px;background:#d9534f;color:#fff;font-size:13px;display:grid;place-items:center;padding:0 5px;border:2px solid var(--ink)}.rp.on{background:#FFF6DD}
+.ract{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center;margin-top:6px}.ract:empty{display:none}.ract .gbtn,.ract .pbtn{min-height:44px;font-size:15px}.ract .lkbtn{min-height:36px;padding:2px 0}.sure{background:var(--coral)!important}
+.rsay{margin:6px 0 0;font-size:14px}.rp.todo{background:#FFF6DD}.rp.rej,.rp.void{opacity:.65}.rp.rej .amt,.rp.void .amt{text-decoration:line-through}.rph.hot span{background:var(--yel)}.str{border-bottom:2px dashed #3E3A3933;padding:8px 0}
 .lkbtn{background:none;border:0;padding:8px 0;min-height:44px;text-align:left;text-decoration:underline;text-underline-offset:3px;font-size:14px;opacity:.75}
 .rph{font-weight:400;font-size:17px;margin:16px 0 8px;padding-top:12px;border-top:2px dashed #3E3A3933;display:flex;align-items:center;gap:8px}.rph span{font-size:13px;border:2px solid var(--ink);border-radius:99px;padding:0 8px}
-#rWait .rph{border-top:0;padding-top:0;margin-top:10px}#rWait .rph span{background:var(--yel)}#rWait .rp{background:#FFF6DD}
+#rWait .rph{border-top:0;padding-top:0;margin-top:10px}#rWait .rph span{background:var(--yel)}
 .rpl{list-style:none;margin:0;padding:0;display:grid;gap:8px}.rp{border:3px solid var(--ink);border-radius:14px;padding:8px 10px;background:#fff}
 .rpt,.rpb{display:flex;align-items:center;gap:8px;justify-content:space-between}.rpt b{font-weight:400}.rpt .amt{font-size:20px}.rpb{margin-top:4px}.rpb small{flex:1;opacity:.75;overflow-wrap:anywhere}.rpb .pbtn{min-height:44px;padding:0 12px;font-size:15px}.rpb .xbtn{width:36px;height:36px;border-width:2px;flex:none}
 .mygrp{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:54px;text-align:left;font-size:17px;background:var(--leaf)}.mygrp span{overflow-wrap:anywhere}.mygrp small{opacity:.75;white-space:nowrap}
@@ -862,7 +864,16 @@ function shares(m){
 }
 // 還款怎麼抵：有指定帳的先抵那筆，沒指定的從最早的欠款開始抵
 let lg={rem:{},used:{}};
-const okR=()=>repays.filter(r=>r.ok); // 收錢的人確認過的還款才算
+const okR=()=>repays.filter(r=>r.ok); // 雙方都同意的還款才算
+/* 還款規則：一方提出、另一方確認才成立；成立後要雙方同意才能取消。沒有帳號的人（代加、已離開）由提出者以外的成員代為確認 */
+const noAcc=id=>!regs[id],sole=()=>Object.keys(regs).length<=1;
+const oth=r=>r.by===r.from?r.to:r.by===r.to?r.from:!noAcc(r.to)?r.to:!noAcc(r.from)?r.from:'';
+const canAns=r=>r.pend&&(oth(r)===me||((!oth(r)||noAcc(oth(r)))&&(r.by!==me||sole())));
+const party=r=>r.from===me||r.to===me||noAcc(r.from)||noAcc(r.to);
+const canVoid=r=>r.ok&&!!r.undoBy&&party(r)&&(r.undoBy!==me||sole());
+const needMe=r=>canAns(r)||canVoid(r);
+const waitName=r=>{const o=oth(r);return !o||noAcc(o)?'其他成員':nameOf(o)};
+const rText=r=>`${nameOf(r.from)} 還給 ${nameOf(r.to)} ${yen(r.amount)}`;
 function ledger(){
   const rem={};[...meals].sort((a,b)=>a.date.localeCompare(b.date)||a.at-b.at).forEach(m=>{const sh=shares(m);for(const id in sh){if(id===m.payer||!(sh[id]>0))continue;const k=id+'|'+m.payer;(rem[k]=rem[k]||[]).push({m,left:sh[id]})}});
   // 1：兩個人互相欠的先抵銷（從最早的帳開始抵）
@@ -932,8 +943,8 @@ function renderMeals(){
   $('#settle').innerHTML=listHtml+sumHtml;renderAuto();
   const pay=tr.filter(t=>t[0]===me),get=tr.filter(t=>t[1]===me);
   const sum=a=>a.reduce((s,t)=>s+t[2],0);
-  const pend=repays.filter(r=>!r.ok&&r.to===me);
-  const half=(side,label,list,line,none)=>`<button type="button" class="half" data-side="${side}"><small>${label}</small>${side==='in'&&pend.length?`<span class="bdg">${pend.length}</span>`:''}<span class="big">${yen(sum(list))}</span>${list.map(line).join('')||`<span class="hl2">${none}</span>`}${side==='in'&&pend.length?`<span class="hl2 hot">${pend.length} 筆等我確認</span>`:''}<span class="go">${side==='in'?'看誰還沒給我':'去還錢'} ›</span></button>`;
+  const todo=repays.filter(needMe),cnt=side=>todo.filter(r=>(r.from===me)===(side==='out')).length;
+  const half=(side,label,list,line,none)=>`<button type="button" class="half" data-side="${side}"><small>${label}</small>${cnt(side)?`<span class="bdg">${cnt(side)}</span>`:''}<span class="big">${yen(sum(list))}</span>${list.map(line).join('')||`<span class="hl2">${none}</span>`}${cnt(side)?`<span class="hl2 hot">${cnt(side)} 筆等我確認</span>`:''}<span class="go">${side==='in'?'看誰還沒給我':'去還錢'} ›</span></button>`;
   $('#myPay').innerHTML=`<h3 style="font-size:21px">我的結算</h3><div class="halves">${half('out','我要付',pay,t=>`<span class="hl2">需給 ${E(nameOf(t[1]))} ${yen(t[2])}</span>`,'不用付錢')}${half('in','我會收到',get,t=>`<span class="hl2">${E(nameOf(t[0]))} 需給我 ${yen(t[2])}</span>`,'沒有人欠我')}</div>`;
   renderRepay(tr);
 }
@@ -984,25 +995,38 @@ $('#mealForm').addEventListener('submit',async e=>{
 
 
 /* ---- 一鍵結清（最少轉帳）＋歷史帳單＋修改紀錄 ---- */
-let allMeals=[],allRepays=[],settles=[],lastMinT=[],settledM=new Set(),autoOpen=false;
+let allMeals=[],allRepays=[],settles=[],spays=[],lastMinT=[],settledM=new Set(),autoOpen=false;
 // 完成的結清：那之前的帳和還款不再算欠款，只留在歷史帳單
-function applySettles(){const done=settles.filter(s=>s.status==='done');settledM=new Set(done.flatMap(s=>s.mealIds));const sr=new Set(done.flatMap(s=>s.repayIds));meals=allMeals.filter(m=>!settledM.has(m.id));repays=allRepays.filter(r=>!sr.has(r.id))}
+// 新版結清（v2）要每一筆轉帳都雙方確認，才算完成
+const spOf=(x,i)=>{const t=x.transfers[i];return spays.find(r=>r.sid===x.id&&r.i===i&&r.st!=='rej'&&r.st!=='void'&&r.from===t.from&&r.to===t.to&&r.amount===t.amount)};
+const tOk=(x,i)=>x.v===2?!!(spOf(x,i)||{}).ok:!!x.transfers[i].paid||!!(spOf(x,i)||{}).ok;
+const closing=new Set();
+function deriveSettles(){settles.forEach(x=>{const all=x.transfers.length>0&&x.transfers.every((t,i)=>tOk(x,i));x.status=x.v===2?(all?'done':'pending'):(x.raw==='done'||all?'done':'pending');
+  if(all&&x.raw!=='done'&&!closing.has(x.id)){closing.add(x.id);db.doc(base()+'/settles/'+x.id).update({status:'done',doneAt:Date.now()}).catch(()=>{})}})}
+function applySettles(){deriveSettles();const done=settles.filter(s=>s.status==='done');settledM=new Set(done.flatMap(s=>s.mealIds));const sr=new Set(done.flatMap(s=>s.repayIds));meals=allMeals.filter(m=>!settledM.has(m.id));repays=allRepays.filter(r=>!sr.has(r.id))}
 function logIt(text){if(!db||!G)return;db.collection(base()+'/logs').add({text:String(text).slice(0,200),by:me,at:Date.now()}).catch(()=>{})}
 function renderAuto(){const box=$('#autoSettle');if(!box)return;
+  {const b=document.querySelector('#actRow [data-open=settleCard]'),n=spays.filter(r=>canAns(r)&&settles.some(x=>x.id===r.sid&&x.status==='pending')).length;if(b)b.innerHTML='結算：誰要給誰'+(n?`<span class="bdg">${n}</span>`:'')}
   const hb=$('#histBtn');if(hb&&!$('#mealsView').classList.contains('histOpen'))hb.textContent=`查看歷史帳單（${allMeals.length} 筆）▾`;
   const pend=settles.find(s=>s.status==='pending');
-  if(pend){const all=pend.transfers.length,paid=pend.transfers.filter(t=>t.paid).length;
-    box.innerHTML=`<div class="auto"><h4>結清進行中（${paid}/${all}）</h4><p class="note" style="margin:0 0 4px">付完的按「已付」，全部付完就結清，這之前的帳會收進歷史帳單。</p>${pend.transfers.map((t,i)=>`<div class="evr${t.paid?' paidrow':''}"><span><b>${E(nameOf(t.from))}</b> 給 <b>${E(nameOf(t.to))}</b></span><span class="amt">${yen(t.amount)}</span>${t.paid?'<span class="tag" style="background:var(--leaf)">已付</span>':`<button type="button" class="gbtn rbt" data-sp="${i}">已付</button>`}</div>`).join('')}<button type="button" class="gbtn" data-scancel="${E(pend.id)}" style="margin-top:8px;width:100%">取消這次結清</button></div>`;return}
+  if(pend){const n=pend.transfers.length,ok=pend.transfers.filter((t,i)=>tOk(pend,i)).length,any=pend.transfers.some((t,i)=>spOf(pend,i));
+    const b=(r,a,t,c)=>`<button type="button" class="${c||'gbtn'} rbt" data-ract="${a}" data-rid="${E(r.id)}">${t}</button>`;
+    box.innerHTML=`<div class="auto"><h4>結清進行中（${ok}/${n}）</h4><p class="note" style="margin:0 0 4px">付錢或收錢的人先按，另一方確認才算付清。全部付清後，這之前的帳會收進歷史帳單。</p>${pend.transfers.map((t,i)=>{const r=spOf(pend,i),free=noAcc(t.from)&&noAcc(t.to);
+      const st=tOk(pend,i)?'<span class="tag" style="background:var(--leaf)">雙方已確認</span>':r?canAns(r)?`<span class="tag" style="background:var(--yel)">${E(nameOf(r.by))} 說${r.by===r.to?'收到了':'付了'}</span>${b(r,'rej','不對')}${b(r,'ok','對，確認','pbtn')}`:`<span class="tag" style="background:var(--yel)">等 ${E(waitName(r))} 確認</span>${r.by===me?b(r,'del','收回'):''}`
+        :t.from===me||t.to===me||free?`<button type="button" class="gbtn rbt" data-sp="${i}">${t.from===me?'我付了':t.to===me?'他付我了':'已付'}</button>`:'<span class="tag">還沒付</span>';
+      return `<div class="str${tOk(pend,i)?' paidrow':''}"><div class="rpt"><span><b>${E(nameOf(t.from))}</b> 給 <b>${E(nameOf(t.to))}</b></span><span class="amt">${yen(t.amount)}</span></div><div class="ract">${st}</div></div>`}).join('')}${pend.by&&pend.by!==me&&!noAcc(pend.by)?`<p class="note">要取消的話，請發起的 ${E(nameOf(pend.by))} 來取消。</p>`:any?'<p class="note">已經有人付款，要先收回或退回才能取消結清。</p>':`<button type="button" class="gbtn" data-scancel="${E(pend.id)}" style="margin-top:8px;width:100%">取消這次結清</button>`}</div>`;return}
   if(!autoOpen){box.innerHTML=lastMinT.length?'<button type="button" class="pbtn" id="autoBtn" style="width:100%;margin-top:12px">一鍵結清（最少轉帳）</button>':'';return}
-  const unconf=repays.filter(r=>!r.ok).length;
-  box.innerHTML=`<div class="auto"><h4>一鍵結清</h4><p class="note" style="margin:0">把還沒結清的帳全部混在一起抵銷，用最少次轉帳付清。<b style="font-weight:400;background:var(--yel);padding:0 4px">適合最後大家手上都有足夠現金、一次付清的時候。</b></p>${unconf?`<p class="note" style="margin:6px 0 0;color:#b4473a;opacity:1">還有 ${unconf} 筆還款沒確認，要先按「確認收到」或刪掉，才能開始結清。</p>`:''}${lastMinT.length?lastMinT.map(([a,b,x])=>`<div class="evr"><span><b>${E(nameOf(a))}</b> 給 <b>${E(nameOf(b))}</b></span><span class="amt">${yen(x)}</span></div>`).join(''):'<div class="msg">目前大家都不欠錢</div>'}<div style="display:flex;gap:8px;margin-top:10px">${lastMinT.length&&!unconf?'<button type="button" class="pbtn" id="autoGo" style="flex:1">開始結清</button>':''}<button type="button" class="gbtn" id="autoX">取消</button></div></div>`}
+  const unconf=repays.filter(r=>r.pend).length;
+  box.innerHTML=`<div class="auto"><h4>一鍵結清</h4><p class="note" style="margin:0">把還沒結清的帳全部混在一起抵銷，用最少次轉帳付清。<b style="font-weight:400;background:var(--yel);padding:0 4px">適合最後大家手上都有足夠現金、一次付清的時候。</b></p>${unconf?`<p class="note" style="margin:6px 0 0;color:#b4473a;opacity:1">還有 ${unconf} 筆還款沒有雙方確認，要先確認或收回，才能開始結清。</p>`:''}${lastMinT.length?lastMinT.map(([a,b,x])=>`<div class="evr"><span><b>${E(nameOf(a))}</b> 給 <b>${E(nameOf(b))}</b></span><span class="amt">${yen(x)}</span></div>`).join(''):'<div class="msg">目前大家都不欠錢</div>'}<div style="display:flex;gap:8px;margin-top:10px">${lastMinT.length&&!unconf?'<button type="button" class="pbtn" id="autoGo" style="flex:1">開始結清</button>':''}<button type="button" class="gbtn" id="autoX">取消</button></div></div>`}
 document.addEventListener('click',async e=>{const t=e.target;
   if(t.id==='autoBtn'){autoOpen=true;renderAuto();return}
   if(t.id==='autoX'){autoOpen=false;renderAuto();return}
-  if(t.id==='autoGo'){if(repays.some(r=>!r.ok)){renderAuto();return}t.disabled=true;const tr=lastMinT.map(([from,to,amount])=>({from,to,amount,paid:false}));
-    try{await db.collection(base()+'/settles').add({status:'pending',transfers:tr,mealIds:meals.map(m=>m.id),repayIds:repays.filter(r=>r.ok).map(r=>r.id),by:me,at:Date.now()});autoOpen=false;logIt('開始一鍵結清：'+tr.map(x=>nameOf(x.from)+'→'+nameOf(x.to)+' '+yen(x.amount)).join('、'))}catch(x){t.disabled=false;const p=document.createElement('p');p.className='note';p.style.cssText='margin:6px 0 0;color:#b4473a;opacity:1';p.textContent=wErr(x);t.parentElement.after(p)}return}
-  if(t.dataset&&t.dataset.sp!=null){const pend=settles.find(s=>s.status==='pending');if(!pend)return;const i=+t.dataset.sp;const tr=pend.transfers.map((x,j)=>j===i?{...x,paid:true,paidBy:me,paidAt:Date.now()}:x);const done=tr.every(x=>x.paid);t.disabled=true;
-    try{await db.doc(base()+'/settles/'+pend.id).update(done?{transfers:tr,status:'done',doneAt:Date.now()}:{transfers:tr});logIt(`結清付款：${nameOf(tr[i].from)} 給 ${nameOf(tr[i].to)} ${yen(tr[i].amount)}`);if(done)logIt('一鍵結清完成，之前的帳收進歷史帳單')}catch(x){t.disabled=false}return}
+  if(t.id==='autoGo'){if(repays.some(r=>r.pend)){renderAuto();return}t.disabled=true;const tr=lastMinT.map(([from,to,amount])=>({from,to,amount}));
+    try{await db.collection(base()+'/settles').add({v:2,status:'pending',transfers:tr,mealIds:meals.map(m=>m.id),repayIds:repays.filter(r=>r.ok).map(r=>r.id),by:me,at:Date.now()});autoOpen=false;logIt('開始一鍵結清：'+tr.map(x=>nameOf(x.from)+'→'+nameOf(x.to)+' '+yen(x.amount)).join('、'))}catch(x){t.disabled=false;const p=document.createElement('p');p.className='note';p.style.cssText='margin:6px 0 0;color:#b4473a;opacity:1';p.textContent=wErr(x);t.parentElement.after(p)}return}
+  if(t.dataset&&t.dataset.sp!=null){const pend=settles.find(s=>s.status==='pending'),i=+t.dataset.sp;if(!pend||spOf(pend,i))return;
+    if(!t.dataset.sure){const o=t.textContent;t.dataset.sure=1;t.textContent='再按一次確定';setTimeout(()=>{if(t.isConnected){delete t.dataset.sure;t.textContent=o}},4000);return}
+    const {from,to,amount}=pend.transfers[i];t.disabled=true;
+    try{await db.collection(base()+'/repays').add({sid:pend.id,i,from,to,amount,mid:'',date:todayStr(),by:me,at:Date.now(),ok:false});logIt(`提出結清付款（等確認）：${nameOf(from)} 給 ${nameOf(to)} ${yen(amount)}`)}catch(x){t.disabled=false;t.textContent=wErr(x)}return}
   if(t.dataset&&t.dataset.scancel){if(!t.dataset.sure){t.dataset.sure=1;t.textContent='確定取消這次結清？';return}try{await db.doc(base()+'/settles/'+t.dataset.scancel).delete();logIt('取消了一鍵結清')}catch(x){}return}
   if(t.id==='histBtn'){const o=$('#mealsView').classList.toggle('histOpen');t.textContent=o?'收起歷史帳單 ▴':`查看歷史帳單（${allMeals.length} 筆）▾`;return}
   if(t.id==='logBtn'){const open=!$('#logList').hidden===false;$('#logList').hidden=!open;t.setAttribute('aria-expanded',open);t.textContent=open?'收起修改紀錄 ▴':'查看修改紀錄 ▾';if(open)loadLogs();return}
@@ -1019,13 +1043,13 @@ let lastTr=[];
 const mdd=s=>{const p=/^\d{4}-(\d{2})-(\d{2})$/.exec(s||'');return p?(+p[1])+'/'+(+p[2]):''};
 const mLabel=m=>[mdd(m.date),m.title||'分帳'].filter(Boolean).join(' ');
 let rMode='out',rOpen=false;
-const pendOf=(a,b)=>repays.filter(r=>!r.ok&&r.from===a&&r.to===b).reduce((x,r)=>x+r.amount,0);
+const pendOf=(a,b)=>repays.filter(r=>r.pend&&r.from===a&&r.to===b).reduce((x,r)=>x+r.amount,0);
 function setRMode(m,other){if(m!==rMode)$('#rForm .err').textContent='';rMode=m;const out=m==='out',px=m==='proxy';
   $('#rModes').querySelectorAll('button').forEach(b=>{const on=b.dataset.rmode===m;b.setAttribute('aria-pressed',on);b.setAttribute('aria-selected',on)});
   $('#rTitle').textContent=px?'幫代加成員記還款':out?'我要還給誰':'誰還沒給我';
   $('#rOne').hidden=true;$('#rTwo').hidden=!px;$('#rProxy').hidden=px||!Object.keys(guests).length;
-  $('#rHint').textContent=px?'幫沒註冊的人記帳用。':out?'記下後，等對方按「確認收到」才會扣掉；代加成員不用等。':'錢已經在你手上了，記下就直接算收到。';
-  $('#rSave').textContent=px?'記下還款':out?'我已經還了':'我收到了';
+  $('#rHint').textContent=px?'兩邊都沒有帳號時用，要由其他成員幫忙確認。':'送出後要等對方確認才成立，在那之前欠款不會變。沒有帳號的人，由其他成員幫忙確認。';
+  $('#rSave').textContent=px?'送出，等確認':out?'我還了，送出等對方確認':'他還我了，送出等他確認';
   if(!px){const ids=[...new Set([...Object.keys(members),...Object.keys(allNames)])].filter(id=>id!==me),w=ids.includes(other)?other:ids[0]||'';
     $('#rWho').innerHTML=ids.map(id=>`<option value="${E(id)}"${id===w?' selected':''}>${E(nameOf(id))}</option>`).join('');
     $('#rFrom').innerHTML=memberOpts(out?me:w,false);fillTo(out?w:me);$('#rFormT').textContent=out?'還給 '+nameOf(w):nameOf(w)+' 還給我'}else $('#rFormT').textContent='';
@@ -1041,23 +1065,32 @@ function fillTo(tv){const fv=$('#rFrom').value;if(!(members[tv]||allNames[tv])||
 function fillRMeal(mv){const s=$('#rMeal'),v=mv??s.value,a=$('#rFrom').value,b=$('#rTo').value;const ms=openOf(a,b);
   s.innerHTML='<option value="">不指定（從最早的欠款開始抵）</option>'+ms.map(e=>`<option value="${E(e.m.id)}"${e.m.id===v?' selected':''}>${E(mLabel(e.m))}（還欠 ${yen(e.left)}）</option>`).join('')}
 function sugAmt(){const a=$('#rFrom').value,b=$('#rTo').value,m=meals.find(x=>x.id===$('#rMeal').value);
-  const v=m?Math.round((openOf(a,b).find(e=>e.m.id===m.id)||{left:0}).left):(lastTr.find(x=>x[0]===a&&x[1]===b)||[])[2]||0,left=v-(m?repays.filter(r=>!r.ok&&r.from===a&&r.to===b&&r.mid===m.id).reduce((x,r)=>x+r.amount,0):pendOf(a,b));$('#rAmt').value=left>0?left:''}
+  const v=m?Math.round((openOf(a,b).find(e=>e.m.id===m.id)||{left:0}).left):(lastTr.find(x=>x[0]===a&&x[1]===b)||[])[2]||0,left=v-(m?repays.filter(r=>r.pend&&r.from===a&&r.to===b&&r.mid===m.id).reduce((x,r)=>x+r.amount,0):pendOf(a,b));$('#rAmt').value=left>0?left:''}
 function renderRepay(tr){lastTr=tr||[];const ae=document.activeElement;
   if(!($('#rForm').contains(ae)&&ae.tagName==='SELECT')){if(rMode==='proxy'){const f=$('#rFrom'),fv=members[f.value]?f.value:me;f.innerHTML=memberOpts(fv,false);fillTo($('#rTo').value)}else setRMode(rMode,$('#rWho').value)}
   renderRLists()}
 function renderRLists(){
   const src=r=>{const m=r.mid&&meals.find(x=>x.id===r.mid);if(m)return E(mLabel(m));const u=lg.used[r.id]||[];return r.ok&&u.length?u.map(([mm,t])=>E(mLabel(mm))+' '+yen(t)).join('、'):'沒有指定哪一筆帳'};
   const who=id=>id===me?'我':E(nameOf(id));
-  const item=r=>`<li class="rp"><div class="rpt"><span><b>${who(r.from)}</b> 還給 <b>${who(r.to)}</b></span><span class="amt">${yen(r.amount)}</span></div><div class="rpb"><small>${E(mdd(r.date))} 還款<br>${src(r)}</small>${r.ok?'<span class="tag" style="background:var(--leaf)">'+(r.from===me?'已還':'已收到')+'</span>':r.to===me?`<button type="button" class="pbtn" data-rok="${E(r.id)}">確認收到</button>`:`<span class="tag" style="background:var(--yel)">等 ${E(nameOf(r.to))} 確認</span>`}<button type="button" class="xbtn" data-rdel="${E(r.id)}" aria-label="刪除這筆還款">✕</button></div></li>`;
-  const out=rMode==='out',px=rMode==='proxy',mineR=r=>px?r.from!==me&&r.to!==me:out?r.from===me:r.to===me;
-  const wait=repays.filter(r=>!r.ok&&mineR(r)),paid=repays.filter(r=>r.ok&&mineR(r));
-  const waitH=wait.length?`<h4 class="rph">${px?'待確認':out?'等對方確認':'等我確認'} <span>${wait.length}</span></h4><ul class="rpl">${wait.map(item).join('')}</ul>`:'';
+  const inSettle=r=>settles.some(x=>x.status==='pending'&&x.repayIds.includes(r.id));
+  const btn=(r,a,t,c)=>`<button type="button" class="${c||'gbtn'}" data-ract="${a}" data-rid="${E(r.id)}">${t}</button>`;
+  const item=r=>{let say='',act='';
+    if(canAns(r)){say=r.by===me?'只有你一個成員，請再確認一次':`${E(nameOf(r.by))} 說${r.by===r.from?'已經付了':r.by===r.to?'已經收到了':'已經還了'}，對嗎？`;act=btn(r,'rej','不對')+btn(r,'ok',r.to===me?'對，我收到了':r.from===me?'對，我還了':'對，幫忙確認','pbtn')}
+    else if(r.pend){say=`等 ${E(waitName(r))} 確認，還沒扣掉`;act=r.by===me?btn(r,'del','收回'):''}
+    else if(r.ok&&canVoid(r)){say=`${E(nameOf(r.undoBy))} 想取消這筆紀錄`;act=btn(r,'keep','不同意')+btn(r,'void','同意取消','pbtn')}
+    else if(r.ok&&r.undoBy){say='已提出取消，等對方同意';act=r.undoBy===me?btn(r,'keep','收回申請'):''}
+    else if(r.ok){act=party(r)&&!inSettle(r)?btn(r,'undo','申請取消','lkbtn'):''}
+    else if(r.st==='rej'){say='對方說不對，沒有成立';act=r.by===me?btn(r,'del','刪掉'):''}
+    else say='雙方同意取消，不算數';
+    return `<li class="rp ${needMe(r)?'todo':r.st}"><div class="rpt"><span><b>${who(r.from)}</b> 還給 <b>${who(r.to)}</b></span><span class="amt">${yen(r.amount)}</span></div><div class="rpb"><small>${E(mdd(r.date))} 還款<br>${src(r)}</small>${r.ok&&!r.undoBy?'<span class="tag" style="background:var(--leaf)">雙方已確認</span>':''}</div>${say?`<p class="rsay">${say}</p>`:''}${act?`<div class="ract">${act}</div>`:''}</li>`};
+  const out=rMode==='out',px=rMode==='proxy',other3=r=>r.from!==me&&r.to!==me,mineR=r=>px?other3(r):out?r.from===me:r.to===me||(other3(r)&&needMe(r));
+  const L=repays.filter(mineR),todo=L.filter(needMe),wait=L.filter(r=>r.pend&&!needMe(r)),paid=L.filter(r=>r.ok&&!needMe(r)),dead=L.filter(r=>r.st==='rej'||r.st==='void');
+  const sec=(t,l,hot)=>l.length?`<h4 class="rph${hot?' hot':''}">${t} <span>${l.length}</span></h4><ul class="rpl">${l.map(item).join('')}</ul>`:'';
   const ppl=px?[]:lastTr.filter(t=>t[out?0:1]===me).map(t=>({id:t[out?1:0],v:t[2]}));
   const pplH=px?'':`<h4 class="rph">${out?'還沒還的':'還沒給我的'}</h4>`+(ppl.length?`<ul class="rpl">${ppl.map(x=>{const p=out?pendOf(me,x.id):pendOf(x.id,me),left=x.v-p,on=rOpen&&$('#rWho').value===x.id;
-    return `<li class="rp${on?' on':''}"><div class="rpt"><b>${E(nameOf(x.id))}</b><span class="amt">${yen(x.v)}</span></div><div class="rpb"><small>${p?`其中 ${yen(p)} ${out?'等他確認':'等我確認'}`:out?'我欠他':'他欠我'}</small>${left>0?`<button type="button" class="pbtn" data-rp="${E(x.id)}">${on?'收起':out?'我還了':'收到了'}</button>`:''}</div></li>`}).join('')}</ul>`:`<div class="msg">${out?'不用還錢給任何人':'沒有人欠你錢'}</div>`);
-  // 誰還沒給我：先看要我確認的；我要還給誰：先看還沒還的
-  $('#rWait').innerHTML=out?'':waitH;$('#rPeople').innerHTML=pplH;
-  $('#rWrap').innerHTML=(out?waitH:'')+`<h4 class="rph">${px?'已經還款':out?'我已經還的':'已經收到的'} <span>${paid.length}</span></h4>${paid.length?`<ul class="rpl">${paid.map(item).join('')}</ul>`:'<p class="note" style="margin:0">還沒有紀錄</p>'}`}
+    return `<li class="rp${on?' on':''}"><div class="rpt"><b>${E(nameOf(x.id))}</b><span class="amt">${yen(x.v)}</span></div><div class="rpb"><small>${p?`其中 ${yen(p)} 還在等確認`:out?'我欠他':'他欠我'}</small>${left>0?`<button type="button" class="pbtn" data-rp="${E(x.id)}">${on?'收起':out?'我還了':'他還我了'}</button>`:''}</div></li>`}).join('')}</ul>`:`<div class="msg">${out?'不用還錢給任何人':'沒有人欠你錢'}</div>`);
+  $('#rWait').innerHTML=sec('等我確認',todo,true);$('#rPeople').innerHTML=pplH;
+  $('#rWrap').innerHTML=sec('等對方確認',wait)+(sec(px?'已經還款':out?'我已經還的':'已經收到的',paid)||`<h4 class="rph">${px?'已經還款':out?'我已經還的':'已經收到的'}</h4><p class="note" style="margin:0">還沒有雙方都確認的紀錄</p>`)+(dead.length?`<details class="more" style="margin-top:12px"><summary>沒有成立的（${dead.length}）</summary><ul class="rpl" style="margin-top:8px">${dead.map(item).join('')}</ul></details>`:'')}
 $('#rFrom').addEventListener('change',()=>{fillTo($('#rTo').value);sugAmt()});
 $('#rTo').addEventListener('change',()=>{fillRMeal('');sugAmt()});
 $('#rMeal').addEventListener('change',sugAmt);
@@ -1069,14 +1102,17 @@ $('#rForm').addEventListener('submit',async e=>{e.preventDefault();const err=$('
   if(settles.some(s=>s.status==='pending')){err.textContent='一鍵結清進行中，先完成或取消結清再記還款。';return}if(amount<=0){err.textContent='請填還款金額。';return}
   // C：不能還超過欠的金額（扣掉還在等確認的）
   {const ow=openOf(from,to),lim=Math.round(mid?((ow.find(x=>x.m.id===mid)||{left:0}).left):ow.reduce((s,x)=>s+x.left,0));
-   const pend=repays.filter(r=>!r.ok&&r.from===from&&r.to===to&&(!mid||r.mid===mid)).reduce((s,r)=>s+r.amount,0),can=lim-pend;
+   const pend=repays.filter(r=>r.pend&&r.from===from&&r.to===to&&(!mid||r.mid===mid)).reduce((s,r)=>s+r.amount,0),can=lim-pend;
    if(amount>can){err.textContent=can>0?`${nameOf(from)} ${mid?'這一筆':''}只欠 ${nameOf(to)} ${yen(can)}${pend?'（已扣掉等確認的還款）':''}，請改金額。`:`${nameOf(from)} ${mid?'這一筆':'目前'}沒有欠 ${nameOf(to)} 錢。`;return}}
-  try{await db.collection(base()+'/repays').add({from,to,amount,mid,date:todayStr(),by:me,at:Date.now(),ok:to===me||to.startsWith('g_')});logIt(`記還款：${nameOf(from)} 還給 ${nameOf(to)} ${yen(amount)}`);$('#rAmt').value='';err.textContent='';rOpen=false;if(rMode==='proxy')fillTo('');else setRMode(rMode)}catch(x){err.textContent=wErr(x)}});
-$('#repayCard').addEventListener('click',async e=>{const ok=e.target.dataset.rok;if(ok){e.target.disabled=true;try{await db.doc(base()+'/repays/'+ok).update({ok:true,okAt:Date.now()});const rr=allRepays.find(r=>r.id===ok);if(rr)logIt(`確認收到：${nameOf(rr.from)} 還給 ${nameOf(rr.to)} ${yen(rr.amount)}`)}catch(x){e.target.disabled=false;$('#rForm .err').textContent=wErr(x)}return}
-  const id=e.target.dataset.rdel;if(!id)return;
-  {const ps=settles.find(s=>s.status==='pending');if(ps&&ps.repayIds.includes(id)){e.target.textContent='結清中';return}}
-  if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='刪?';setTimeout(()=>{if(e.target.isConnected){delete e.target.dataset.sure;e.target.textContent='✕'}},3000);return}
-  const rr=allRepays.find(r=>r.id===id);try{await db.doc(base()+'/repays/'+id).delete();if(rr)logIt(`刪除還款：${nameOf(rr.from)} 還給 ${nameOf(rr.to)} ${yen(rr.amount)}`)}catch(x){$('#rForm .err').textContent=wErr(x)}});
+  try{await db.collection(base()+'/repays').add({from,to,amount,mid,date:todayStr(),by:me,at:Date.now(),ok:false});logIt(`提出還款（等確認）：${nameOf(from)} 還給 ${nameOf(to)} ${yen(amount)}`);$('#rAmt').value='';err.textContent='';rOpen=false;if(rMode==='proxy')fillTo('');else setRMode(rMode)}catch(x){err.textContent=wErr(x)}});
+const RACT={ok:['確認還款',()=>({ok:true,okAt:Date.now(),okBy:me})],rej:['退回還款',()=>({rej:true,rejAt:Date.now(),rejBy:me})],undo:['申請取消還款',()=>({undoBy:me})],keep:['維持還款',()=>({undoBy:''})],void:['同意取消還款',()=>({void:true,voidAt:Date.now(),voidBy:me})]};
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-ract]');if(!b)return;const a=b.dataset.ract,r=[...allRepays,...spays].find(x=>x.id===b.dataset.rid);if(!r)return;
+  if(!b.dataset.sure){const t=b.textContent;b.dataset.sure=1;b.classList.add('sure');b.textContent='再按一次確定';setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.classList.remove('sure');b.textContent=t}},4000);return}
+  // 以最新狀態再檢查一次，避免畫面是舊的
+  if(!(a==='ok'||a==='rej'?canAns(r):a==='void'?canVoid(r):a==='undo'?r.ok&&!r.undoBy&&party(r):a==='keep'?r.ok&&r.undoBy&&party(r):a==='del'?!r.ok&&r.by===me&&r.st!=='void':false)){renderMeals();return}
+  b.disabled=true;const ref=db.doc(base()+'/repays/'+r.id);
+  try{if(a==='del')await ref.delete();else await ref.update(RACT[a][1]());logIt((a==='del'?'收回還款':RACT[a][0])+'：'+rText(r))}
+  catch(x){b.disabled=false;b.textContent=wErr(x)}});
 
 /* ---- 小票辨識：辨識品名和金額，誰吃的自己選，服務費大家平分 ---- */
 let mRid='',sampleFn=null;
@@ -1249,8 +1285,8 @@ function renderNoTrip(){$('#noTrip').innerHTML=!tripLoaded?'<div class="msg">讀
 const impIds=x=>x==='me'?me:Array.isArray(x)?x.map(impIds):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,impIds(v)])):x;
 document.addEventListener('change',async e=>{if(!e.target.classList.contains('impFile'))return;const f=e.target.files[0],p=document.querySelector('#noTrip .err');e.target.value='';if(!f||!G)return;
   try{const j=impIds(JSON.parse(await f.text()));if(!j.trip||!Array.isArray(j.trip.days))throw 0;if(p)p.textContent='匯入中…';
-    const put=async(root,cols)=>{for(const c of cols){const l=Array.isArray(j[c])?j[c].slice(0,200):[];await Promise.all(l.map(({id,...d})=>/^[\w-]{1,40}$/.test(id||'')?db.doc(root+'/'+c+'/'+id).set(d):db.collection(root+'/'+c).add(d)))}};
-    await put(base(),['guests','meals','repays','todos','progress']);await put(pbase(),['stash','exp','shop','before','pack']);
+    const put=async(root,cols)=>{for(const c of cols){const l=Array.isArray(j[c])?j[c].slice(0,200):[];await Promise.all(l.map(({id,...d})=>/^[\w-]{1,40}$/.test(id||'')?db.doc(root+'/'+c+'/'+id).set(c==='repays'?{...d,ok:false}:d):db.collection(root+'/'+c).add(d)))}};
+    await put(base(),['guests','meals','repays','todos','progress']);await Promise.all((Array.isArray(j.repays)?j.repays:[]).slice(0,200).filter(r=>r.ok&&r.id).map(r=>db.doc(base()+'/repays/'+r.id).update({ok:true,okAt:Date.now(),okBy:me})));await put(pbase(),['stash','exp','shop','before','pack']);
     if(!await saveTrip(j.trip,p))return}catch(x){if(p)p.textContent='這個檔案不是行程檔，或是存不進去。'}});
 
 /* ---- 每日行程編輯：先選日期，有就帶出原本內容，沒有就新增 ---- */
@@ -1430,7 +1466,7 @@ function shopList(){
 let gUnsubs=[];
 function startGroup(again){
   memLoaded=false;if(!again)healN=0;
-  gUnsubs.forEach(u=>u());gUnsubs=[];window.applyDone&&window.applyDone(null);curTrip=null;tripLoaded=false;window.setTrip(null);mine=[];renderMine();regs={};allNames={};guests={};meals=[];repays=[];allMeals=[];allRepays=[];settles=[];autoOpen=false;myName=null;gName='';gExists=null;merge();
+  gUnsubs.forEach(u=>u());gUnsubs=[];window.applyDone&&window.applyDone(null);curTrip=null;tripLoaded=false;window.setTrip(null);mine=[];renderMine();regs={};allNames={};guests={};meals=[];repays=[];allMeals=[];allRepays=[];settles=[];spays=[];autoOpen=false;myName=null;gName='';gExists=null;merge();
   if(!G){renderGate();return}
   renderGate();
   gUnsubs.push(db.doc(base()).onSnapshot(s=>{gExists=s.exists;gName=s.exists?String(s.data().name||'').slice(0,20):'';renderGate()},()=>{gExists=false;renderGate()}));
@@ -1447,11 +1483,12 @@ function startGroup(again){
   },()=>{}));
   renderNoTrip();
   gUnsubs.push(db.collection(base()+'/repays').onSnapshot(s=>{
-    allRepays=s.docs.map(d=>{const x=d.data()||{};return{id:d.id,from:String(x.from||''),to:String(x.to||''),amount:Math.round(+x.amount||0),mid:typeof x.mid==='string'?x.mid:'',date:String(x.date||''),at:+x.at||0,ok:x.ok!==false,by:String(x.by||'')}}).filter(r=>r.from&&r.to&&r.amount>0).sort((a,b)=>b.at-a.at);
+    allRepays=s.docs.map(d=>{const x=d.data()||{};return{id:d.id,from:String(x.from||''),to:String(x.to||''),amount:Math.round(+x.amount||0),mid:typeof x.mid==='string'?x.mid:'',date:String(x.date||''),at:+x.at||0,by:String(x.by||''),undoBy:String(x.undoBy||''),st:x.void?'void':x.rej?'rej':x.ok!==false?'ok':'pend',sid:String(x.sid||''),i:+x.i||0}}).filter(r=>r.from&&r.to&&r.amount>0).map(r=>({...r,ok:r.st==='ok',pend:r.st==='pend'})).sort((a,b)=>b.at-a.at);
+    spays=allRepays.filter(r=>r.sid);allRepays=allRepays.filter(r=>!r.sid);
     applySettles();renderMeals();
   },()=>{}));
   gUnsubs.push(db.collection(base()+'/settles').onSnapshot(s=>{
-    settles=s.docs.map(d=>{const x=d.data()||{};return{id:d.id,status:x.status==='done'?'done':'pending',transfers:Array.isArray(x.transfers)?x.transfers.map(t=>({from:String(t.from||''),to:String(t.to||''),amount:Math.round(+t.amount||0),paid:!!t.paid,paidBy:String(t.paidBy||''),paidAt:+t.paidAt||0})):[],mealIds:Array.isArray(x.mealIds)?x.mealIds.map(String):[],repayIds:Array.isArray(x.repayIds)?x.repayIds.map(String):[],at:+x.at||0}}).sort((a,b)=>b.at-a.at);
+    settles=s.docs.map(d=>{const x=d.data()||{};return{id:d.id,raw:x.status==='done'?'done':'pending',status:'pending',v:+x.v||1,by:String(x.by||''),transfers:Array.isArray(x.transfers)?x.transfers.map(t=>({from:String(t.from||''),to:String(t.to||''),amount:Math.round(+t.amount||0),paid:!!t.paid,paidBy:String(t.paidBy||''),paidAt:+t.paidAt||0})):[],mealIds:Array.isArray(x.mealIds)?x.mealIds.map(String):[],repayIds:Array.isArray(x.repayIds)?x.repayIds.map(String):[],at:+x.at||0}}).sort((a,b)=>b.at-a.at);
     applySettles();renderMeals();renderMine();
   },()=>{}));
   gUnsubs.push(db.doc(base()+'/trip/main').onSnapshot(s=>{
