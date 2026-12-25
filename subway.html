@@ -7,13 +7,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "PingFang TC",
 main{max-width:480px;margin:0 auto;display:grid;gap:12px}h1{font-size:22px;font-weight:500;margin:0}p{margin:0;font-size:14px}p:empty{display:none}
 video{width:100%;aspect-ratio:1;border:3px solid var(--ink);border-radius:18px;background:var(--bg);display:block}
 button,a.b{font:inherit;color:inherit;border:3px solid var(--ink);border-radius:14px;background:#fff;min-height:48px;padding:0 14px;display:flex;align-items:center;justify-content:center;text-decoration:none}
-#go{background:var(--yel);font-size:19px;min-height:60px}button:disabled{opacity:.5}
+#go,#map{background:var(--yel);font-size:19px;min-height:64px;text-align:center;line-height:1.35}#map.sk{background:none;border:0;font-size:15px;min-height:44px;text-decoration:underline}[hidden]{display:none!important}#r{font-size:15px}button:disabled{opacity:.5}
 #c{display:flex;flex-wrap:wrap;gap:8px}#c button{min-height:44px;border-width:2px;border-radius:99px;font-size:15px}#c button[aria-pressed=true]{background:var(--yel)}
 </style></head><body><main>
-<h1>名古屋地鐵圖</h1>
+<h1 id="h">名古屋地鐵圖</h1>
+<p id="r"></p>
 <button id="go" disabled>放到子母畫面</button>
-<a class="b" id="map" href="https://www.google.com/maps" hidden>打開 Google 地圖</a>
+<a class="b" id="map" href="https://www.google.com/maps" target="_blank" rel="noopener" hidden>打開 Google 地圖</a>
 <p id="n" aria-live="polite"></p>
+<button id="back" hidden>收回子母畫面</button>
 <div id="c" role="group" aria-label="選路線圖"></div>
 <video id="v" muted loop playsinline webkit-playsinline preload="auto" aria-label="地鐵路線圖"></video>
 <p>全圖有 87 個站，小視窗裡看簡圖或單一條線比較清楚。都是示意圖，距離不照比例。</p>
@@ -27,9 +29,12 @@ async function clip(id){if(urls[id])return urls[id];const u='subway/'+id+'.mp4';
 async function page(id){pg=id;$('c').innerHTML=PG.map(([k,t])=>`<button type="button" data-pg="${k}" aria-pressed="${k===id}">${t}</button>`).join('');go.disabled=true;n.textContent='載入中…';
   try{const u=await clip(id);if(pg!==id)return;v.src=u;await v.play().catch(()=>{});if(pg!==id)return;go.disabled=false;n.textContent=''}catch(e){if(pg===id)n.textContent='載不到圖，請連上網路後再點一次。'}}
 $('c').addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(b)page(b.dataset.pg)});
-go.addEventListener('click',async()=>{try{v.play().catch(()=>{});if(ios())v.webkitSetPresentationMode(on()?'inline':'picture-in-picture');else if(on())await document.exitPictureInPicture();else await v.requestPictureInPicture()}
-  catch(e){n.textContent='開不了子母畫面。請確認是用 Safari 打開這一頁。'}});
-const now=()=>{const o=on();go.textContent=o?'收回子母畫面':'放到子母畫面';$('map').hidden=!o;n.textContent=o?'好了，現在可以切到 Google 地圖。用兩指把小視窗拉大。':''};
+const tog=async()=>{try{v.play().catch(()=>{});if(ios())v.webkitSetPresentationMode(on()?'inline':'picture-in-picture');else if(on())await document.exitPictureInPicture();else await v.requestPictureInPicture()}
+  catch(e){n.textContent='開不了子母畫面。請確認是用 Safari 打開這一頁。'}};go.addEventListener('click',tog);$('back').addEventListener('click',tog);
+// 從行程點過來的：記得剛剛那一段，開好子母畫面後直接打開同一段路線
+const H=new URLSearchParams(location.hash.slice(1)),to=/^https:\/\/www\.google\.com\/maps\//.test(H.get('to')||'')?H.get('to'):'',LN={H:'東山線',M:'名城線',E:'名港線',T:'鶴舞線',S:'櫻通線',K:'上飯田線'};
+if(to){$('h').textContent=(H.get('n')||'').slice(0,40);$('map').href=to;const s=[...(H.get('s')||'')].filter(k=>LN[k]);if(s.length)$('r').textContent=`地鐵 ${H.get('x')} → ${H.get('y')}：`+s.map(k=>LN[k]).join(' 轉 ')}
+const now=()=>{const o=on();go.hidden=o;$('back').hidden=!o;const m=$('map');m.hidden=!o&&!to;m.className='b'+(o?'':' sk');m.textContent=o?(to?'2. 打開這段 Google 地圖':'打開 Google 地圖'):'不用地鐵圖，直接開 Google 地圖';go.textContent=to?'1. 放到子母畫面':'放到子母畫面';n.textContent=o?'地鐵圖會浮在 Google 地圖上，用兩指可以拉大。':''};now();
 ['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture'].forEach(x=>v.addEventListener(x,now));
 const q=new URLSearchParams(location.search).get('l');page(PG.some(p=>p[0]===q)?q:'all');
 </script></body></html>

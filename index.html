@@ -1917,7 +1917,7 @@ function render(){
   const skipped=new Set(stops.filter((s,i)=>i>pre&&done.has(s._k)).map(s=>s._k));
   if(skipped.size){let p2='driving';for(let k=1;k<stops.length;k++){const a=stops[k-1],b=stops[k],l=mk(a,b,p2);p2=l.m;if(skipped.has(a._k)||skipped.has(b._k)){l.gone=true;l.skip=true;legs.push(l)}}}
   const nextI=legs.findIndex(l=>!l.gone);
-  const segBtns=`<ol class="legs">${legs.map((l,n)=>({l,n})).sort((x,y)=>x.l.gone-y.l.gone||x.n-y.n).map(({l,n})=>`<li data-a="${l.a._k}" data-b="${l.b._k}" class="${l.gone?'gone':''}${n===nextI&&done.size?' next':''}">${l.noDest?'<div class="legbtn noDest">':`<a class="legbtn" href="${l.url}" target="_blank" rel="noopener">`}<span class="sn">${l.gone?(l.skip?'跳':'✓'):l.no}</span><span class="st">${l.hasA?esc(short(l.a)):`目前位置<small class="from">「${esc(short(l.a))}」沒填地點，從你現在的位置出發</small>`}<b class="arr">→</b>${esc(short(l.b))}<small>${l.noDest?'沒有目的地：請到「編輯每日行程」幫這一項填地點':`${esc(l.b.tm)}${l.b.tm?' 抵達・':''}${esc(l.b.tl||MT[l.m])}`}</small></span>${l.noDest?'<span class="tag nd">沒有目的地</span>':`<span class="tag sm-${l.m}">${MT[l.m]}</span>`}${l.noDest?'</div>':'</a>'}${!l.gone&&window.SUBWAY?window.SUBWAY.steps(l):''}</li>`).join('')}</ol>`;
+  const segBtns=`<ol class="legs">${legs.map((l,n)=>({l,n})).sort((x,y)=>x.l.gone-y.l.gone||x.n-y.n).map(({l,n})=>`<li data-a="${l.a._k}" data-b="${l.b._k}" class="${l.gone?'gone':''}${n===nextI&&done.size?' next':''}">${l.noDest?'<div class="legbtn noDest">':`<a class="legbtn" href="${l.url}" target="_blank" rel="noopener"${l.m==='transit'?` data-pip="${esc(l.a.st||'')}|${esc(l.b.st||'')}" data-leg="${esc((l.hasA?short(l.a):'目前位置')+' → '+short(l.b))}"`:''}>`}<span class="sn">${l.gone?(l.skip?'跳':'✓'):l.no}</span><span class="st">${l.hasA?esc(short(l.a)):`目前位置<small class="from">「${esc(short(l.a))}」沒填地點，從你現在的位置出發</small>`}<b class="arr">→</b>${esc(short(l.b))}<small>${l.noDest?'沒有目的地：請到「編輯每日行程」幫這一項填地點':`${esc(l.b.tm)}${l.b.tm?' 抵達・':''}${esc(l.b.tl||MT[l.m])}`}</small></span>${l.noDest?'<span class="tag nd">沒有目的地</span>':`<span class="tag sm-${l.m}">${MT[l.m]}</span>`}${l.noDest?'</div>':'</a>'}${!l.gone&&window.SUBWAY?window.SUBWAY.steps(l):''}</li>`).join('')}</ol>`;
   const url=stops.length===1?'https://www.google.com/maps/search/?api=1&query='+q(stops[0]):'';
   box.innerHTML=stops.length>1
    ?`<h3 style="font-size:21px">今天的路線</h3><p class="note" style="margin:4px 0 0">點一程，在 Google 地圖看怎麼去。</p>${segBtns}`
@@ -2129,7 +2129,13 @@ async function clip(id){if(urls[id])return urls[id];const u='subway/'+id+'.mp4';
 async function page(id){if(homeApp){pg=id;drawChips(id);go.disabled=false;note.textContent='會跳到 Safari，再按一次「放到子母畫面」。';return}
   if(pg===id&&vid.src){vid.play().catch(()=>{});return}pg=id;drawChips(id);go.disabled=true;note.textContent='載入中…';
   try{const u=await clip(id);if(pg!==id)return;vid.src=u;await vid.play().catch(()=>{});if(pg!==id)return;go.disabled=false;note.textContent=''}catch(e){if(pg===id){pg='';note.textContent='這張圖還沒下載過，有網路時再點一次。'}}}
-function pipOpen(a,b){const p=document.getElementById('mmPip');p.hidden=!homeApp&&!canPip();if(p.hidden)return;if(homeApp){vid.hidden=true;go.textContent='用 Safari 開子母畫面'}const r=a&&b?window.SUBWAY.route(a,b):null;page(r&&r.length?(r.length===1?'HMETSK'[r[0].a]:'all'):pg||'all')}
+function pipOpen(a,b){const p=document.getElementById('mmPip');p.hidden=!homeApp&&!canPip();if(p.hidden)return;if(homeApp){vid.hidden=true;go.textContent='用 Safari 開子母畫面'}const r=a&&b?window.SUBWAY.route(a,b):null;page(r&&r.length?(r.length===1?'HMETSK'[r[0].a]:'simple'):pg||'all')}
+// iPhone 點「大眾運輸」的路線：先到地鐵圖頁面開子母畫面，再從那裡打開同一段 Google 地圖
+document.addEventListener('click',e=>{const a=e.target.closest('a[data-pip]');if(!a||!(homeApp||ios()))return;e.preventDefault();
+  const [x,y]=a.dataset.pip.split('|'),r=x&&y?window.SUBWAY.route(x,y):null,l=r&&r.length===1?'HMETSK'[r[0].a]:'simple';
+  const st=(r||[]).map(s=>'HMETSK'[s.a]).join('');
+  const u=new URL('subway.html?l='+l,location.href).href+'#'+new URLSearchParams({to:a.href,n:a.dataset.leg,...(st?{x,y,s:st}:{})});
+  if(homeApp)location.href='x-safari-'+u;else window.open(u,'_blank')});
 chips.addEventListener('click',e=>{const b=e.target.closest('[data-pg]');if(b)page(b.dataset.pg)});
 go.addEventListener('click',async()=>{if(homeApp){location.href='x-safari-'+new URL('subway.html?l='+pg,location.href).href;return}
   try{vid.play().catch(()=>{});if(ios())vid.webkitSetPresentationMode(vid.webkitPresentationMode==='picture-in-picture'?'inline':'picture-in-picture');else if(document.pictureInPictureElement)await document.exitPictureInPicture();else await vid.requestPictureInPicture();
