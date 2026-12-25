@@ -96,6 +96,7 @@ body:not([data-auth=ok]) nav .main,body:not([data-auth=ok]) nav .sub,body:not([d
 .pay.hold{background:var(--yel);border-radius:12px;padding:8px 10px}.hnote{color:#4a4540}a[data-go^="x_"]{pointer-events:none;text-decoration:none}
 .pwr{display:flex;gap:8px;align-items:flex-end}.pwr>label:first-child{flex:1;min-width:0}.f .pcam{flex:none;width:54px;height:50px;border:3px solid var(--ink);border-radius:14px;background:#fff;display:grid;place-items:center;cursor:pointer;position:relative;padding:0}.f .pcam input{position:absolute;inset:0;border:0;padding:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}.pcam:focus-within{outline:3px solid var(--coral);outline-offset:2px}
 .pshot{display:flex;align-items:center;gap:10px}.pshot .rc{width:64px;height:64px}.pshot p{flex:1;margin:0}.poff{display:grid;gap:8px}.poff p{margin:0}.poff a.gbtn{display:inline-flex;align-items:center;color:inherit;text-decoration:none}
+.picb{flex:none;width:44px;height:44px;border:2px dashed #3E3A3966;border-radius:10px;background:none;display:grid;place-items:center;padding:0;cursor:pointer}.picb svg{width:22px;height:22px;opacity:.6}.picb.busy{animation:blink 1s steps(2) infinite}.pvb{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .pks{margin:6px 0}.pk{display:flex;align-items:center;gap:10px;min-height:48px;padding:4px 0;border-top:2px dashed #3E3A3933;cursor:pointer}.pk input{width:24px;height:24px;flex:none;margin:0;accent-color:var(--ink)}.pk span{flex:1;min-width:0;overflow-wrap:anywhere}.pk small{display:block;opacity:.75;font-size:13px}.pk b{font-weight:400;font-size:17px}.pk.off{opacity:.55;cursor:default}.payb{width:100%;min-height:48px}.payb:disabled{opacity:.5}
 .rsay{margin:6px 0 0;font-size:14px}.rp.todo{background:#FFF6DD}.rp.rej,.rp.void{opacity:.65}.rp.rej .amt,.rp.void .amt{text-decoration:line-through}.rph.hot span{background:var(--yel)}.str{border-bottom:2px dashed #3E3A3933;padding:8px 0}
 .lkbtn{background:none;border:0;padding:8px 0;min-height:44px;text-align:left;text-decoration:underline;text-underline-offset:3px;font-size:14px;opacity:.75}
@@ -427,7 +428,8 @@ body[data-view=days] #daysView{display:block}
     <div class="lp" data-lp="shop" hidden>
       <div class="card">
         <form class="f" id="sForm">
-          <label>要買什麼<input id="sWhat" required maxlength="40" placeholder="例如：暖暖包、白色戀人"></label>
+          <div class="pwr"><label>要買什麼<input id="sWhat" required maxlength="60" placeholder="例如：暖暖包、白色戀人"></label><button type="button" class="pcam" id="sCam" aria-label="加照片，順便辨識名稱"><svg width="26" height="26" viewBox="0 0 34 34" stroke="#3E3A39" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h6l3-5h8l3 5h6v17H4z" fill="#A9D3E6"/><circle cx="17" cy="19" r="5.5" fill="#fff"/></svg></button></div>
+          <div class="pshot" id="sShotBox" hidden><img class="rc" id="sThumb" alt="要買的東西"><p class="note" id="sNote" aria-live="polite"></p><button type="button" class="xbtn" id="sShotX" aria-label="拿掉照片">✕</button></div>
           <div class="two">
             <label>預估金額（可不填）<input id="sEst" type="number" inputmode="decimal" min="0" step="1"></label>
             <label>幣別<select id="sCur"><option value="JPY">日圓 ¥</option><option value="TWD">台幣 NT$</option></select></label>
@@ -487,6 +489,7 @@ body[data-view=days] #daysView{display:block}
           <label class="pbtn scanbtn" style="display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer">拍小票自動辨識<input type="file" id="scanFile" accept="image/*" style="position:absolute;opacity:0;width:1px;height:1px"></label>
           <div style="display:flex;gap:8px;align-items:center"><img id="scanThumb" class="rc" alt="小票" hidden><p class="note" id="scanNote" aria-live="polite" style="margin:0"></p></div>
           <div id="scanPassBox" hidden style="display:flex;gap:8px"><input class="in" id="scanPass" type="password" autocomplete="off" aria-label="小票辨識通關碼" placeholder="通關碼"><button type="button" class="pbtn" id="scanPassOk" style="flex:none">確定</button></div>
+          <button type="button" class="lkbtn" id="mPhoto" style="padding:0">只存照片，不辨識</button><button type="button" class="lkbtn" id="mPhotoX" style="padding:0;margin-left:20px" hidden>拿掉照片</button>
           <button type="button" class="gbtn" id="scanAgain" hidden>不對？用準確版再辨識一次</button>
           <details class="more" id="offScan"><summary>連不上？貼上手機離線辨識的結果</summary>
             <div class="f" style="margin-top:8px"><p class="note" style="margin:0">先用手機的「小票離線」捷徑辨識，它會自動複製結果，再回來按下面的按鈕。</p>
@@ -559,7 +562,7 @@ body[data-view=days] #daysView{display:block}
 <p class="note">「分帳」的項目是從分帳頁自動算出你那一份，分帳改了這裡會跟著變。花費只有你自己看得到。照片只有在你的花費裡會顯示。</p>
 </section></div>
 
-<div id="pView" class="lightbox" hidden><img alt="照片"><button class="pbtn" type="button">關閉</button></div>
+<div id="pView" class="lightbox" hidden><img alt="照片"><div class="pvb"><button class="gbtn" type="button" id="pvNew" hidden>換一張</button><button class="gbtn" type="button" id="pvDel" hidden>拿掉照片</button><button class="pbtn" type="button">關閉</button></div></div>
 <script>
 {
 const LISTS = {
@@ -864,7 +867,7 @@ function sumRows(){$('#mSum').textContent=yen(readRows().reduce((s,x)=>s+x.amoun
 rowsEl.addEventListener('input',sumRows);
 rowsEl.addEventListener('click',e=>{if(e.target.classList.contains('xbtn')){e.target.parentElement.remove();sumRows()}});
 $('#mAddRow').onclick=()=>addRow({});
-function resetForm(){editing=null;$('#offText').value='';$('#offScan').open=false;mRid='';lastShot=null;scanRows=[];$('#scanAgain').hidden=true;$('#scanPassBox').hidden=true;mPeopleSel=null;setTimeout(()=>updPeople(),0);$('#scanNote').textContent='';$('#scanThumb').hidden=true;$('#mealForm').reset();$('#mDate').value=todayStr();rowsEl.innerHTML='';addRow({});$('#mfTitle').textContent='新增一筆';$('#mCancel').hidden=true;$('#mPayer').innerHTML=memberOpts(me,false);$('#mealForm .err').textContent=''}
+function resetForm(){editing=null;$('#offText').value='';$('#offScan').open=false;mRid='';mUp=null;mThumb('');lastShot=null;scanRows=[];$('#scanAgain').hidden=true;$('#scanPassBox').hidden=true;mPeopleSel=null;setTimeout(()=>updPeople(),0);$('#scanNote').textContent='';$('#mealForm').reset();$('#mDate').value=todayStr();rowsEl.innerHTML='';addRow({});$('#mfTitle').textContent='新增一筆';$('#mCancel').hidden=true;$('#mPayer').innerHTML=memberOpts(me,false);$('#mealForm .err').textContent=''}
 $('#mCancel').onclick=resetForm;
 function shares(m){
   const out={},named=new Set(m.items.filter(i=>i.who!=='all').map(i=>i.who));
@@ -978,11 +981,11 @@ $('#settle').addEventListener('click',e=>{const a=e.target.closest('[data-go]');
 $('#mfilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;mf=b.dataset.f;$('#mfilter').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b));renderMeals()});
 $('#smode').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;smode=b.dataset.m;$('#smode').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b));renderMeals()});
 $('#meals').addEventListener('click',async e=>{
-  if(e.target.dataset.rv){const v=$('#pView');window.loadPhoto(v.querySelector('img'),e.target.dataset.rv);v.hidden=false;return}
+  if(e.target.dataset.rv){viewPhoto(e.target.dataset.rv);return}
   const ed=e.target.dataset.ed,del=e.target.dataset.del;
-  if(ed){lastShot=null;scanRows=[];$('#scanAgain').hidden=true;const m=meals.find(x=>x.id===ed),ps=settles.find(s=>s.status==='pending');if(!m||(ps&&ps.mealIds.includes(ed))){e.target.textContent=!m?'已結清，不能改':'結清中，不能改';return}editing=ed;mRid=m.rid||'';$('#mTitle').value=m.title;$('#mDate').value=m.date;$('#mPayer').innerHTML=memberOpts(m.payer,false);rowsEl.innerHTML='';m.items.forEach(addRow);mPeopleSel=null;updPeople(m.people&&m.people.length?m.people:null);$('#mfTitle').textContent='編輯：'+m.title;$('#mCancel').hidden=false;$('#mealForm').scrollIntoView({block:'center'})}
+  if(ed){lastShot=null;scanRows=[];$('#scanAgain').hidden=true;const m=meals.find(x=>x.id===ed),ps=settles.find(s=>s.status==='pending');if(!m||(ps&&ps.mealIds.includes(ed))){e.target.textContent=!m?'已結清，不能改':'結清中，不能改';return}editing=ed;mRid=m.rid||'';mUp=null;$('#scanNote').textContent='';mThumb('');if(mRid){mThumb('data:,');window.loadPhoto($('#scanThumb'),mRid)}$('#mTitle').value=m.title;$('#mDate').value=m.date;$('#mPayer').innerHTML=memberOpts(m.payer,false);rowsEl.innerHTML='';m.items.forEach(addRow);mPeopleSel=null;updPeople(m.people&&m.people.length?m.people:null);$('#mfTitle').textContent='編輯：'+m.title;$('#mCancel').hidden=false;$('#mealForm').scrollIntoView({block:'center'})}
   if(del){const ps=settles.find(s=>s.status==='pending');if(settledM.has(del)||(ps&&ps.mealIds.includes(del))){e.target.textContent=settledM.has(del)?'已結清，不能刪':'結清中，不能刪';return}
-    if(e.target.dataset.sure){const mm=allMeals.find(x=>x.id===del);try{await db.doc(base()+'/meals/'+del).delete();logIt('刪除帳「'+(mm?mm.title:'')+'」')}catch(x){}}else{e.target.dataset.sure=1;e.target.textContent='確定刪除？';setTimeout(()=>{if(e.target.isConnected){delete e.target.dataset.sure;e.target.textContent='刪除'}},3000)}}
+    if(e.target.dataset.sure){const mm=allMeals.find(x=>x.id===del);try{await db.doc(base()+'/meals/'+del).delete();if(mm)dropPhoto(mm.rid);logIt('刪除帳「'+(mm?mm.title:'')+'」')}catch(x){}}else{e.target.dataset.sure=1;e.target.textContent='確定刪除？';setTimeout(()=>{if(e.target.isConnected){delete e.target.dataset.sure;e.target.textContent='刪除'}},3000)}}
 });
 $('#guestForm').addEventListener('submit',async e=>{
   e.preventDefault();const inp=e.target.querySelector('input'),n=inp.value.trim(),err=$('#guestErr');if(!n)return;
@@ -1010,8 +1013,8 @@ $('#mealForm').addEventListener('submit',async e=>{
   if(items.reduce((s,i)=>s+i.amount,0)<=0){err.textContent='整筆總額要大於 0（折扣可以是負數，但不能比消費多）。';return}
   {const ps=settles.find(s=>s.status==='pending');if(ps&&editing&&ps.mealIds.includes(editing)){err.textContent='這筆帳正在一鍵結清中，先完成或取消結清才能改。';return}}
   if(allOnly&&!people.length){err.textContent='整筆都是「大家一起分」，請勾選這次有誰參加。';$('#mPeople').scrollIntoView({block:'center'});return}
+  $('#mSave').disabled=true;if(mUp)await mUp;
   const body={title:$('#mTitle').value.trim(),date:$('#mDate').value,payer:$('#mPayer').value,items,by:me,at:Date.now()};if(mRid)body.rid=mRid;if(people.length)body.people=people;
-  $('#mSave').disabled=true;
   try{const wasEd=editing;if(editing)await db.doc(base()+'/meals/'+editing).set(body);else await db.collection(base()+'/meals').add(body);logIt((wasEd?'修改帳':'新增帳')+'「'+body.title+'」'+yen(body.items.reduce((s,i)=>s+i.amount,0))+'，'+nameOf(body.payer)+' 付');resetForm()}catch(x){err.textContent=wErr(x)}
   $('#mSave').disabled=false;
 });
@@ -1187,10 +1190,15 @@ document.addEventListener('click',async e=>{const b=e.target.closest('[data-ract
   catch(x){b.disabled=false;b.textContent=wErr(x)}});
 
 /* ---- 小票辨識：辨識品名和金額，誰吃的自己選，服務費大家平分 ---- */
-let mRid='',sampleFn=null;
+let mRid='',sampleFn=null,mUp=null;
+// 小票照片：存檔時等照片傳完，才不會漏掉
+function upMeal(f){const t=mUp=assets?assets.upload(f).then(r=>{if(mUp===t)mRid=r.id;return true}).catch(()=>false):Promise.resolve(false);return t}
+function mThumb(src){const t=$('#scanThumb');t.hidden=!src;if(src)t.src=src;else t.removeAttribute('src');$('#mPhotoX').hidden=!src}
+$('#mPhoto').addEventListener('click',()=>pickPhoto(async f=>{lastShot=null;$('#scanAgain').hidden=true;mThumb(URL.createObjectURL(f));$('#scanNote').textContent='照片存檔中…';const u=upMeal(f),ok=await u;if(mUp===u)$('#scanNote').textContent=ok?'照片已放好，會跟這筆一起存。':'照片存不進去，請再試一次。'}));
+$('#mPhotoX').addEventListener('click',()=>{mUp=null;mRid='';lastShot=null;mThumb('');$('#scanAgain').hidden=true;$('#scanNote').textContent='照片拿掉了，按儲存才會生效。'});
 async function initScan(){try{sampleFn=await backend.use('sample');$('#scanBox').hidden=false}catch(e){}}
 let lastShot=null;
-$('#scanFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f){lastShot=f;mRid='';runScan(f,false)}});
+$('#scanFile').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';if(f){lastShot=f;runScan(f,false)}});
 $('#scanAgain').addEventListener('click',()=>{if(lastShot)runScan(lastShot,true)});
 $('#scanPassOk').addEventListener('click',()=>{const v=$('#scanPass').value.trim();if(!v)return;try{localStorage.setItem('scan-pass',v)}catch(e){}$('#scanPass').value='';$('#scanPassBox').hidden=true;if(lastShot)runScan(lastShot,false)});
 let scanRows=[];
@@ -1221,10 +1229,10 @@ $('#offGo').addEventListener('click',()=>offFill($('#offText').value));
 async function runScan(f,acc){
   if(!f||!sampleFn)return;const mode=editing;$('#scanAgain').hidden=true;
   const note=$('#scanNote'),btn=$('.scanbtn');btn.style.opacity=.6;btn.style.pointerEvents='none';
-  const th=$('#scanThumb');th.src=URL.createObjectURL(f);th.hidden=false;
+  mThumb(URL.createObjectURL(f));
   note.textContent=acc?'用準確版辨識中，可能要 1～2 分鐘…':'辨識中…大約 5 秒';
   try{
-    const up=assets&&!mRid?assets.upload(f).then(r=>{mRid=r.id}).catch(()=>{}):Promise.resolve();
+    const up=mUp&&acc?mUp:upMeal(f);
     const r=await sampleFn.scan(f,acc);
     await up;
     if(f!==lastShot||editing!==mode)return;
@@ -1264,13 +1272,14 @@ function renderMine(){
 }
 $('#pFilter').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;pf=b.dataset.f;$('#pFilter').querySelectorAll('button').forEach(x=>x.setAttribute('aria-selected',x===b));renderMine()});
 $('#pList').addEventListener('click',async e=>{
-  const rv=e.target.dataset.rv;if(rv){const v=$('#pView');window.loadPhoto(v.querySelector('img'),rv);v.hidden=false;return}
+  const rv=e.target.dataset.rv;if(rv){viewPhoto(rv);return}
   const id=e.target.dataset.pdel;if(!id)return;
   if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='刪?';setTimeout(()=>{if(e.target.isConnected){delete e.target.dataset.sure;e.target.textContent='✕'}},3000);return}
   const x=mine.find(m=>m.id===id);
-  try{await db.doc(pbase()+'/exp/'+id).delete();if(x&&x.rid&&assets)assets.delete(x.rid).catch(()=>{});
+  try{await db.doc(pbase()+'/exp/'+id).delete();
     // 8：從購買清單記的那筆被刪掉 → 那項變回還沒買
-    db.collection(pbase()+'/shop').get().then(s=>s.docs.forEach(dd=>{if((dd.data()||{}).expId===id)db.doc(pbase()+'/shop/'+dd.id).update({bought:false,amount:0,expId:''}).catch(()=>{})})).catch(()=>{})}catch(err){}
+    // 照片如果購買清單還在用，就留著
+    db.collection(pbase()+'/shop').get().then(s=>{let used=false;s.docs.forEach(dd=>{const q=dd.data()||{};if(x&&x.rid&&q.rid===x.rid)used=true;if(q.expId===id)db.doc(pbase()+'/shop/'+dd.id).update({bought:false,amount:0,expId:''}).catch(()=>{})});if(x&&!used)dropPhoto(x.rid)}).catch(()=>{})}catch(err){}
 });
 $('#pView').addEventListener('click',()=>{$('#pView').hidden=true});
 function pSteps(){const w=$('#pWhat').value.trim(),a=$('#pAmt').value!=='';$('#pStep2').hidden=!w&&!a&&!pShot;$('#pStep3').hidden=!((w||pShot)&&a);$('#pWhat').required=!pShot}
@@ -1476,6 +1485,25 @@ function brPick(it){const on=!!(it.br&&it.br.length);
 function closeDayEdit(){document.body.classList.remove('dayediting');dBox.innerHTML='';eItem=null;eMode='list'}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tp="dayedit"]');if(b)openDayEdit()});
 
+/* ---- 照片：清單、購買、分帳共用 ---- */
+const CAMS='<svg width="26" height="26" viewBox="0 0 34 34" stroke="#3E3A39" stroke-width="2.5" stroke-linejoin="round" aria-hidden="true"><path d="M4 11h6l3-5h8l3 5h6v17H4z" fill="#A9D3E6"/><circle cx="17" cy="19" r="5.5" fill="#fff"/></svg>',ridOk=v=>typeof v==='string'&&/^[\w.-]+$/.test(v)?v:'';
+let pickCb=null;const pickIn=document.createElement('input');pickIn.type='file';pickIn.accept='image/*';pickIn.hidden=true;pickIn.id='pickIn';document.body.append(pickIn);
+pickIn.addEventListener('change',()=>{const f=pickIn.files[0],cb=pickCb;pickIn.value='';pickCb=null;if(f&&cb)cb(f)});
+function pickPhoto(cb){pickCb=cb;pickIn.click()}
+const dropPhoto=rid=>{if(rid&&assets)assets.delete(rid).catch(()=>{})}; // 不是自己拍的刪不掉，沒關係
+const picHtml=x=>x.rid?`<img class="rc" data-ph="${E(x.rid)}" data-pv="${E(x.id)}" alt="${E(x.text)} 的照片" loading="lazy">`:`<button type="button" class="picb" data-pic="${E(x.id)}" aria-label="幫 ${E(x.text)} 加照片">${CAMS}</button>`;
+let pvAct=null;
+function viewPhoto(rid,act){const v=$('#pView');window.loadPhoto(v.querySelector('img'),rid);pvAct=act||null;$('#pvNew').hidden=$('#pvDel').hidden=!act;$('#pvDel').textContent='拿掉照片';delete $('#pvDel').dataset.sure;v.hidden=false}
+$('#pvNew').addEventListener('click',e=>{e.stopPropagation();const a=pvAct;$('#pView').hidden=true;if(a)pickPhoto(a.change)});
+$('#pvDel').addEventListener('click',e=>{e.stopPropagation();const b=e.currentTarget;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='確定拿掉？';return}const a=pvAct;$('#pView').hidden=true;if(a)a.remove()});
+// 清單項目的加照片、看照片、換照片
+function picClick(e,col,items,err){
+  const pb=e.target.closest('[data-pic]'),id=pb?pb.dataset.pic:e.target.dataset.pv;if(!id)return false;const it=items.find(x=>x.id===id);if(!it||!assets)return true;
+  const save=async f=>{if(pb&&pb.isConnected){pb.disabled=true;pb.classList.add('busy')}err('照片存檔中…');
+    try{const r=await assets.upload(f);await col.doc(id).update({rid:r.id});dropPhoto(it.rid);err('')}catch(x){err(x&&x.code==='unsupported_type'?x.message:wErr(x));if(pb){pb.disabled=false;pb.classList.remove('busy')}}};
+  if(pb)pickPhoto(save);else viewPhoto(it.rid,{change:save,remove:async()=>{try{await col.doc(id).update({rid:''});dropPhoto(it.rid)}catch(x){err(wErr(x))}}});
+  return true}
+
 /* ---- 清單 ---- */
 const TPL=window.TRIP_LISTS||{};
 let ltab='todo';try{ltab=localStorage.getItem('ski-ltab')||'todo'}catch(e){}
@@ -1500,7 +1528,7 @@ function checkList(el,pathFn,tpl){
     const order=[...groups.filter(g=>by[g]),...Object.keys(by).filter(g=>!groups.includes(g))];
     const ok=items.filter(x=>x.done).length,n=Object.values(tpl).flat().length;
     el.innerHTML=(items.length?`<div class="prog"><span>完成進度</span><span>${ok} / ${items.length}</span></div><div class="bar"><i style="width:${ok/items.length*100}%"></i></div>`
-      +order.map(g=>`<div class="grp"><span class="tag" style="background:var(--soft)">${E(g)}</span></div><ul class="chk">${by[g].map(x=>`<li style="display:flex;align-items:center;gap:6px"><label style="flex:1"><input type="checkbox" data-id="${E(x.id)}"${x.done?' checked':''}><span>${E(x.text)}</span></label><button class="xbtn" data-del="${E(x.id)}" aria-label="刪除 ${E(x.text)}" style="width:36px;height:36px;border-width:2px">✕</button></li>`).join('')}</ul>`).join('')
+      +order.map(g=>`<div class="grp"><span class="tag" style="background:var(--soft)">${E(g)}</span></div><ul class="chk">${by[g].map(x=>`<li style="display:flex;align-items:center;gap:6px"><label style="flex:1"><input type="checkbox" data-id="${E(x.id)}"${x.done?' checked':''}><span>${E(x.text)}</span></label>${picHtml(x)}<button class="xbtn" data-del="${E(x.id)}" aria-label="刪除 ${E(x.text)}" style="width:36px;height:36px;border-width:2px">✕</button></li>`).join('')}</ul>`).join('')
       :`<div class="msg">清單是空的。${n?`<br><button class="pbtn seed" style="margin-top:10px">放入建議清單（${n} 項）</button>`:''}</div>`)
      +`<form class="add" style="flex-wrap:wrap"><select aria-label="分類" class="in" style="flex:0 0 7.5em">${[...new Set([...groups,...order,'其他'])].map(g=>`<option value="${E(g)}">${E(g)}</option>`).join('')}<option value="__new">＋ 新分類…</option></select><input class="newGrp" aria-label="新分類名稱" placeholder="新分類名稱" maxlength="12" hidden style="flex:0 1 9em"><input class="itemIn" aria-label="新增項目" placeholder="新增項目…" maxlength="40" style="min-width:8em"><button>加入</button></form>${errP.replace('margin:0','margin:6px 0 0')}`;
     if(keep){const nf=el.querySelector('form.add'),s=nf.querySelector('select'),ng=nf.querySelector('.newGrp');if([...s.options].some(o=>o.value===keep.sel))s.value=keep.sel;ng.value=keep.ng;ng.hidden=s.value!=='__new';nf.querySelector('.itemIn').value=keep.it;const er=el.querySelector('.err');if(er)er.textContent=keep.e}
@@ -1509,8 +1537,8 @@ function checkList(el,pathFn,tpl){
   const err=m=>{const p=el.querySelector('.err');if(p)p.textContent=m};
   el.addEventListener('change',async e=>{if(e.target.matches('form.add select')){const ng=el.querySelector('.newGrp');ng.hidden=e.target.value!=='__new';if(!ng.hidden)ng.focus();return}
     const id=e.target.dataset.id;if(!id||!col)return;try{await col.doc(id).update({done:e.target.checked})}catch(x){err(wErr(x));e.target.checked=!e.target.checked}});
-  el.addEventListener('click',async e=>{if(!col)return;
-    if(e.target.dataset.del){try{await col.doc(e.target.dataset.del).delete()}catch(x){err(wErr(x))}}
+  el.addEventListener('click',async e=>{if(!col)return;if(picClick(e,col,items,err))return;
+    if(e.target.dataset.del){const it=items.find(x=>x.id===e.target.dataset.del);try{await col.doc(e.target.dataset.del).delete();dropPhoto(it&&it.rid)}catch(x){err(wErr(x))}}
     if(e.target.classList.contains('seed')&&!busy){busy=true;e.target.disabled=true;let t=Date.now();
       try{for(const g of groups)for(const text of tpl[g])await col.add({text,grp:g,done:false,at:t++,by:me})}catch(x){err(wErr(x))}busy=false}
   });
@@ -1520,7 +1548,7 @@ function checkList(el,pathFn,tpl){
       if(isNew){if(![...cs.options].some(o=>o.value===g))cs.add(new Option(g,g),cs.options.length-1);cs.value=g;const cn=cf.querySelector('.newGrp');cn.value='';cn.hidden=true}err('');ci.focus()}catch(x){err(wErr(x))}});
   return{start(){if(unsub)unsub();items=[];loaded=false;col=db.collection(pathFn());render();
     unsub=col.onSnapshot(s=>{if(!s.metadata.fromCache||s.size)loaded=true;
-      items=s.docs.map(d=>{const x=d.data()||{};return{id:d.id,text:String(x.text||''),grp:String(x.grp||'其他'),done:!!x.done,at:+x.at||0}}).sort((a,b)=>a.at-b.at);
+      items=s.docs.map(d=>{const x=d.data()||{};return{id:d.id,text:String(x.text||''),grp:String(x.grp||'其他'),done:!!x.done,rid:ridOk(x.rid),at:+x.at||0}}).sort((a,b)=>a.at-b.at);
       render()
     },()=>{loaded=true;render()})}};
 }
@@ -1560,7 +1588,7 @@ function shopList(){
   function render(){
     $('#sProg').textContent=items.filter(x=>x.bought).length+' / '+items.length;
     el.innerHTML=items.length?items.map(x=>`<li class="${x.bought?'done':''}">
-      <span class="nm" style="flex:1">${E(x.text)}</span>
+      ${picHtml(x)}<span class="nm" style="flex:1">${E(x.text)}</span>
       ${x.bought?`<span class="amt">${fmt(x.cur,x.amount)}</span><span class="tag" style="background:var(--leaf);font-size:12px">已記到花費</span><button class="gbtn" data-undo="${E(x.id)}">取消購買</button>`
         :`${x.est?`<span class="amt" style="opacity:.7">約 ${fmt(x.cur,x.est)}</span>`:''}<button class="pbtn" data-buy="${E(x.id)}" style="min-height:40px;padding:0 12px">買了</button>`}
       <button class="xbtn" data-sdel="${E(x.id)}" aria-label="刪除 ${E(x.text)}" style="width:36px;height:36px;border-width:2px">✕</button>
@@ -1568,22 +1596,28 @@ function shopList(){
     </li>`).join(''):'<li class="msg" style="display:block">還沒有要買的東西</li>';
     const f=el.querySelector('.buy input');if(f)f.focus();
   }
-  const sub=()=>col.onSnapshot(s=>{items=s.docs.map(d=>{const x=d.data()||{};return{id:d.id,text:String(x.text||''),est:+x.est||0,cur:x.cur==='TWD'?'TWD':'JPY',bought:!!x.bought,amount:+x.amount||0,expId:typeof x.expId==='string'?x.expId:'',at:+x.at||0}}).sort((a,b)=>(a.bought-b.bought)||(a.at-b.at));
+  const sub=()=>col.onSnapshot(s=>{items=s.docs.map(d=>{const x=d.data()||{};return{id:d.id,text:String(x.text||''),est:+x.est||0,cur:x.cur==='TWD'?'TWD':'JPY',bought:!!x.bought,amount:+x.amount||0,expId:typeof x.expId==='string'?x.expId:'',rid:ridOk(x.rid),at:+x.at||0}}).sort((a,b)=>(a.bought-b.bought)||(a.at-b.at));
     if(!el.querySelector('.buy'))render();},()=>{});
   render();
   const err=m=>{$('#sForm .err').textContent=m};
-  $('#sForm').addEventListener('submit',async e=>{e.preventDefault();if(!col)return;const v=$('#sWhat').value.trim();if(!v)return;
-    try{await col.add({text:v,est:Math.max(0,+$('#sEst').value||0),cur:$('#sCur').value,bought:false,at:Date.now()});$('#sWhat').value='';$('#sEst').value='';err('')}catch(x){err(wErr(x))}});
-  el.addEventListener('click',async e=>{const d=e.target.dataset;
+  let shot=null;const setS=f=>{if(shot)URL.revokeObjectURL($('#sThumb').src);shot=f;$('#sShotBox').hidden=!f;$('#sWhat').required=!f;$('#sNote').textContent='';if(f)$('#sThumb').src=URL.createObjectURL(f)};
+  $('#sShotX').addEventListener('click',()=>setS(null));
+  $('#sCam').addEventListener('click',()=>pickPhoto(async f=>{setS(f);const n=$('#sNote');n.textContent='照片會一起存。';if(!sampleFn||$('#sWhat').value.trim())return;n.textContent='辨識名稱中…';
+    try{const r=await sampleFn.scan(f,false,'item');if(f!==shot)return;const o=Array.isArray(r.items)?{name:(r.items[0]||{}).name,price:(r.items[0]||{}).amount}:r,nm=o.name&&o.name!=='看不清楚的品項'?String(o.name).slice(0,60):'';
+      if(nm&&!$('#sWhat').value.trim())$('#sWhat').value=nm;if(o.price>0&&!$('#sEst').value){$('#sEst').value=o.price;$('#sCur').value='JPY'}n.textContent=nm?'名稱已填好，請對一下。':'看不出是什麼，可以自己填，或只存照片。'}
+    catch(x){if(f===shot)n.textContent='沒辦法辨識名稱，可以自己填，或只存照片。'}}));
+  $('#sForm').addEventListener('submit',async e=>{e.preventDefault();if(!col)return;const v=$('#sWhat').value.trim()||(shot?'（看照片）':'');if(!v)return;const sb=e.target.querySelector('.pbtn');if(sb.disabled)return;sb.disabled=true;
+    try{const ph=shot&&assets?{rid:(await assets.upload(shot)).id}:{};await col.add({...ph,text:v,est:Math.max(0,+$('#sEst').value||0),cur:$('#sCur').value,bought:false,at:Date.now()});$('#sWhat').value='';$('#sEst').value='';setS(null);err('')}catch(x){err(x&&x.code==='unsupported_type'?x.message:wErr(x))}sb.disabled=false});
+  el.addEventListener('click',async e=>{const d=e.target.dataset;if(!col||picClick(e,col,items,err))return;
     if(d.buy){buying=d.buy;render()}
     if(d.cancel){buying=null;render()}
-    if(d.sdel){const it=items.find(i=>i.id===d.sdel);try{if(it&&it.expId)await db.doc(pbase()+'/exp/'+it.expId).delete().catch(()=>{});await col.doc(d.sdel).delete()}catch(x){err(wErr(x))}}
+    if(d.sdel){const it=items.find(i=>i.id===d.sdel);try{if(it&&it.expId)await db.doc(pbase()+'/exp/'+it.expId).delete().catch(()=>{});await col.doc(d.sdel).delete();dropPhoto(it&&it.rid)}catch(x){err(wErr(x))}}
     if(d.undo){const it=items.find(i=>i.id===d.undo);if(!it)return;
       try{if(it.expId)await db.doc(pbase()+'/exp/'+it.expId).delete();await col.doc(it.id).update({bought:false,amount:0,expId:''})}catch(x){err(wErr(x))}}
   });
   el.addEventListener('submit',async e=>{e.preventDefault();const id=e.target.dataset.bid,it=items.find(i=>i.id===id);if(!it)return;
     const amt=Math.max(0,+e.target.querySelector('input').value||0);
-    try{const ref=await db.collection(pbase()+'/exp').add({what:it.text,amount:amt,cur:it.cur,cat:'購物',src:'self',type:'out',date:todayStr(),at:Date.now(),from:'shop'});
+    try{const ref=await db.collection(pbase()+'/exp').add({what:it.text,amount:amt,cur:it.cur,cat:'購物',src:'self',type:'out',date:todayStr(),at:Date.now(),from:'shop',...(it.rid?{rid:it.rid}:{})});
       await col.doc(id).update({bought:true,amount:amt,expId:ref.id});buying=null;render()}catch(x){err(wErr(x))}});
   return{start(){if(unsub)unsub();items=[];buying=null;col=db.collection(pbase()+'/shop');render();unsub=sub()}};
 }
