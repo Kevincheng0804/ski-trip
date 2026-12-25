@@ -28,7 +28,7 @@ function table(lines){
   return rows.length||shared.length?{store:store.slice(0,40),date,...check(rows,shared,total,paid,change)}:null;
 }
 const SKIP=/小\s*計|課税|対象|うち|税込|内税|内消費税|内,|免税|点\s*数|点$|ポイント|クレジット|カード|PayPay|Suica|QUICPay|電子マネー|No\.?|レジ|TEL|電話|登録番号|伝票|テーブル|名$|取引/i;
-const TOTAL=/^合\s*計|総\s*計|お会計|ご請求/,PAID=/預|現\s*金|現計/,CHANGE=/釣/,TAX=/外税|消費税|税額/;
+const TOTAL=/^(?:商品)?合\s*計|^TOTAL|総\s*計|お会計|ご請求/,PAID=/預|現\s*金|現計/,CHANGE=/釣/,TAX=/外税|消費税|税額/;
 const SHARE=/サービス料|お通し|御通し|突き?出し|席料|チャージ|深夜料|室料/,DISC=/値引|割引|クーポン|割戻/;
 const PRICE=/(-?)[¥\\]?\s*(-?\d{1,3}(?:[,.]\d{3})+|-?\d+)\s*(?:円|内|外|軽|※|\*|\))*\s*$/;
 function price(l){const m=PRICE.exec(l);if(!m)return null;const yen=/[¥\\円]/.test(m[0])||/\d[,]\d{3}/.test(m[0])||m[0].includes('内');const v=num(m[2].replace(/[,.]/g,''))*(m[1]?-1:1);return{v,yen,name:l.slice(0,m.index).replace(/[¥\\\s.…・-]+$/,'').trim()}}
@@ -60,5 +60,26 @@ function raw(lines){
   if(tax&&total&&s+tax===total)shared.push({name:'消費稅（外加）',amount:tax});
   return{store,date,...check(rows,shared,total,paid,change)};
 }
-root.parseOfflineScan=t=>{const lines=half(t).replace(/```\w*/g,'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);return table(lines)||raw(lines)};
+// 品名、金額被拆成兩欄（iPhone 常這樣）：前 k 個金額加起來剛好等於下一個金額，那個就是總額
+function columns(lines){
+  const only=/^[^\d@]{0,2}[¥\\]\s*-?\d[\d,.\s]*[)）]?\s*(?:内|外|軽|※|\*)*$|^-?\d{1,3}(?:,\d{3})+\s*(?:円|内|外|軽|※|\*)*$|^\d+\s*(?:円|内)$/;
+  const amounts=[];lines.forEach(l=>{if(only.test(l)&&!/^@/.test(l)){const v=num(l.replace(/[,.\s]/g,''));if(v<=999999)amounts.push(v)}});
+  let k=0,sum=0,total=0;
+  for(let i=0;i<amounts.length-1;i++){sum+=amounts[i];if(sum>0&&amounts[i+1]===sum){k=i+1;total=sum;break}}
+  if(!k)return null;
+  const di=lines.findIndex(l=>isoDate(l)),names=[];
+  for(const l of lines.slice(di+1)){
+    if(only.test(l))continue;if(/^(?:商品)?合\s*計|^TOTAL|^小\s*計|^お預/i.test(l))break;
+    if(/\d{6,}|^[\d\s().,:@×xX-]+$|^@|No\.|TEL|領|伝票|検索|\d{1,2}[:時]\d{2}/i.test(l))continue;
+    names.push(l.replace(/^[・*※\s]+/,'').slice(0,60));
+  }
+  const jp=names.filter(n=>/[\u3040-\u30ff\u4e00-\u9fff\uff66-\uff9f]/.test(n));
+  const use=names.length===k?names:jp.length===k?jp:null;
+  const head=lines.slice(0,di<0?0:di).find(l=>/[\u3040-\u30ff\u4e00-\u9fff]{2,}/.test(l)&&!/伝票|伍票|領|検索|丁目|番地|〒|SLIP/i.test(l));
+  const co=lines.find(l=>/株式会社|有限会社/.test(l));
+  return{store:(head||co||'').slice(0,40),date:di<0?'':isoDate(lines[di]),unsure:!use,total,shared:[],
+    items:amounts.slice(0,k).map((v,i)=>({name:use?use[i]:'品項 '+(i+1),amount:v})).filter(x=>x.amount!==0)};
+}
+const okSum=r=>r&&r.total>0&&add(r.items)+add(r.shared)===r.total;
+root.parseOfflineScan=t=>{const lines=half(t).replace(/```\w*/g,'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);const t1=table(lines);if(t1)return t1;const r=raw(lines);return okSum(r)?r:columns(lines)||r};
 })(typeof window==='undefined'?module.exports:window);
