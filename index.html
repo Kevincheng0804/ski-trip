@@ -118,6 +118,12 @@ body[data-trip=yes] #noTrip{display:none}
 body[data-view=edit] #editView{display:block}
 body.dayediting #tabs,body.dayediting #day,body.dayediting .dnav,body.dayediting [data-tp=dayedit]{display:none}
 #dayEdit:empty{display:none}
+#dayEdit .two{align-items:end}
+.el{list-style:none;margin:0;padding:0}.el li{border-top:2px dashed #3E3A3933}.el li:last-child{border-bottom:2px dashed #3E3A3933}
+.elb{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:6px 2px;background:none;border:0;text-align:left;font:inherit;color:inherit}button.elb{cursor:pointer}
+.elm{flex:0 0 3.6em;font-size:14px;opacity:.75;overflow-wrap:anywhere}.elw{flex:1;min-width:0;overflow-wrap:anywhere;font-size:17px}.elw small{display:block;font-size:13px;opacity:.75}.elw i{font-style:normal;opacity:.55}.elt .elw{font-size:19px}
+.elbr .elb{box-shadow:inset 4px 0 #7DB463;padding-left:12px}.pen{flex:none}.ehs{font-size:15px;opacity:.7;margin-left:10px}.ebtn{display:flex;gap:8px;flex-wrap:wrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.el li{position:relative}
 .ebox{border:3px dashed #3E3A3955;border-radius:18px;padding:10px 12px 12px;margin:0 0 12px;display:grid;gap:10px}
 .ebox legend{padding:0 6px;font-size:16px}.ebox.sub{background:var(--bg)}
 .ectl{display:flex;gap:6px;justify-content:flex-end}.ectl .gbtn{min-height:36px;padding:0 10px}
@@ -1317,65 +1323,82 @@ document.addEventListener('change',async e=>{if(!e.target.classList.contains('im
     await put(base(),['guests','meals','repays','todos','progress']);await Promise.all((Array.isArray(j.repays)?j.repays:[]).slice(0,200).filter(r=>r.ok&&r.id).map(r=>db.doc(base()+'/repays/'+r.id).update({ok:true,okAt:Date.now(),okBy:me})));await put(pbase(),['stash','exp','shop','before','pack']);
     if(!await saveTrip(j.trip,p))return}catch(x){if(p)p.textContent='這個檔案不是行程檔，或是存不進去。'}});
 
-/* ---- 每日行程編輯：先選日期，有就帶出原本內容，沒有就新增 ---- */
-let dDraft=null,dOrig=-1;
-const dBox=$('#dayEdit');
+/* ---- 每日行程編輯：先列出當天所有行程，點鉛筆才進去編輯那一項；每次只存改到的那一項 ---- */
+let eDate='',eMode='list',eItem=null,eOrig='',eSort=false; // eMode：list 清單、title 改標題、item 改某一項
+const dBox=$('#dayEdit'),PEN='<svg class="pen" width="22" height="22" viewBox="0 0 34 34" stroke="#3E3A39" stroke-width="3" stroke-linejoin="round" aria-hidden="true"><path d="M6 28l2-7L23 6l5 5-15 15z" fill="#F6D27A"/><path d="M20 9l5 5" fill="none"/></svg>';
+const dParts2=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
+const eDay=()=>((curTrip&&curTrip.days)||[]).find(x=>x.date===eDate);
+const eFind=(d,it)=>!d||!it||it.k==null?-1:it.id?d.items.findIndex(x=>x.id===it.id):it.k;
+const eKey=it=>JSON.stringify(cleanTrip({days:[{items:[it]}]}).days[0].items[0]);
 function openDayEdit(date){
   const D=(curTrip&&curTrip.days)||[];
   if(!date){const c=D[window.curDay||0];date=c?c.date:todayStr()}
-  loadDay(date);document.body.classList.add('dayediting');dBox.scrollIntoView({block:'start'});
+  eDate=date;eSort=false;eShow('list');document.body.classList.add('dayediting');dBox.scrollIntoView({block:'start'});
 }
-function loadDay(date){
-  const D=(curTrip&&curTrip.days)||[];dOrig=D.findIndex(x=>x.date===date);
-  dDraft=dOrig>=0?clone(D[dOrig]):{date,title:'',items:[NEW.items()]};
-  renderDayEdit();
-}
+function eShow(m,k){eMode=m;const d=eDay();
+  if(m==='item'){const it=k==null?NEW.items():clone(d.items[k]);eItem={...it,k:k??null};eOrig=k==null?'':eKey(it)}
+  else eItem=m==='title'?{title:d?d.title:''}:null;
+  renderDayEdit()}
 function renderDayEdit(){
-  const d=dDraft,exists=dOrig>=0;
+  const d=eDay(),its=d?d.items:[],btns=(save,del)=>`<div class="ebtn"><button type="button" class="pbtn" data-dop="${save}">儲存</button><button type="button" class="gbtn" data-dop="back">取消</button>${del?'<button type="button" class="gbtn" data-dop="del" style="margin-left:auto">刪除這一項</button>':''}</div>${errP}`;
+  if(eMode==='item'){const it=eItem;
+    dBox.innerHTML=`<div class="card f"><h3 class="eh">${it.k==null?'新增行程':'編輯行程'}<small class="ehs">${E(mdd(eDate))}</small></h3>
+      <div class="two">${FS.items.map(s=>field('items.0',s,it[s[0]]).replace('data-p="items.0.','data-dp="')).join('')}</div>${brPick(it)}${btns('save',it.k!=null)}</div>`;return}
+  if(eMode==='title'){
+    dBox.innerHTML=`<div class="card f"><h3 class="eh">這天的標題<small class="ehs">${E(mdd(eDate))}</small></h3>${field('',['title','標題（例：滑雪第一天）'],eItem.title).replace('data-p=".title"','data-dp="title"').replace(/e__title/g,'de_title')}${btns('savetitle')}</div>`;return}
   dBox.innerHTML=`<div class="card f">
     <h3 class="eh">編輯每日行程</h3>
-    <label for="deDate">選日期<input class="in" type="date" id="deDate" value="${E(d.date)}"></label>
-    ${exists?'':`<div class="msg" style="padding:10px;text-align:left;background:var(--yel)">這天還沒有行程，填好後按「儲存這天」就會新增。</div>`}
-    ${field('',['title','這天的標題（例：滑雪第一天）'],d.title).replace('data-p=".title"','data-dp="title"').replace(/e__title/g,'de_title')}
-    ${d.items.map((it,j)=>`<fieldset class="ebox sub${it.br&&it.br.length?' brx':''}"><legend>行程 ${j+1}${it.br&&it.br.length?'（分支）':''}</legend>${ctl('items',j,d.items.length,'行程 '+(j+1))}<div class="two">${FS.items.map(s=>field('items.'+j,s,it[s[0]]).replace('data-p="items.','data-dp="items.')).join('')}</div>${brPick(j,it)}</fieldset>`).join('')}
+    <label for="deDate">選日期<input class="in" type="date" id="deDate" value="${E(eDate)}"></label>
+    <ul class="el">
+      <li><button type="button" class="elb elt" data-dop="title"><span class="elw">${d&&d.title?E(d.title):'<i>還沒有標題</i>'}</span>${PEN}<span class="sr">編輯標題</span></button></li>
+      ${its.map((it,j)=>`<li class="${it.br&&it.br.length?'elbr':''}">${eSort?`<div class="elb"><span class="elm">${E(it.tm)}</span><span class="elw">${E(it.what)||'<i>沒有名稱</i>'}</span><span class="ectl"><button type="button" class="gbtn" data-mv="${j},-1"${j?'':' disabled'} aria-label="${E(it.what)}往上">↑</button><button type="button" class="gbtn" data-mv="${j},1"${j<its.length-1?'':' disabled'} aria-label="${E(it.what)}往下">↓</button></span></div>`
+        :`<button type="button" class="elb" data-ei="${j}"><span class="elm">${E(it.tm)}</span><span class="elw">${E(it.what)||'<i>沒有名稱</i>'}${it.br&&it.br.length?`<small>分支：${it.br.map(x=>x===me?'我':E(nameOf(x))).join('、')}</small>`:''}</span>${PEN}<span class="sr">編輯</span></button>`}</li>`).join('')}
+    </ul>
+    ${its.length?'':'<div class="msg" style="padding:10px">這天還沒有行程，按下面新增。</div>'}
     <button type="button" class="gbtn" data-dop="add">＋ 新增一項</button>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="pbtn" data-dop="save">儲存這天</button><button type="button" class="gbtn" data-dop="cancel">取消</button>${exists?'<button type="button" class="gbtn" data-dop="delday">刪除這天</button>':''}</div>
+    <div class="ebtn"><button type="button" class="pbtn" data-dop="close">完成</button>${its.length>1?`<button type="button" class="gbtn" data-dop="sort" aria-pressed="${eSort}">${eSort?'排好了':'調整順序'}</button>`:''}${d?'<button type="button" class="gbtn" data-dop="delday" style="margin-left:auto">刪除這天</button>':''}</div>
     ${errP}</div>`;
 }
-const dGet=p=>p.split('.').reduce((o,k)=>o[/^\d+$/.test(k)?+k:k],dDraft);
-function dSet(p,v){const ks=p.split('.'),last=ks.pop();(ks.length?dGet(ks.join('.')):dDraft)[last]=v}
-dBox.addEventListener('input',e=>{const p=e.target.dataset.dp;if(p)dSet(p,e.target.type==='checkbox'?e.target.checked:e.target.value)});
-dBox.addEventListener('change',e=>{
-  if(e.target.id==='deDate'){const v=e.target.value;if(!v)return;
-    if(dDraft&&(dDraft.title||dDraft.items.some(i=>i.what))&&dOrig<0&&!confirmSwitch())return;loadDay(v);return}
-  const p=e.target.dataset.dp;if(p&&e.target.type==='checkbox')dSet(p,e.target.checked)});
-function confirmSwitch(){return true}
-dBox.addEventListener('click',async e=>{
-  const c=e.target.closest('[data-op]');
-  if(c&&c.dataset.l==='items'){const a=dDraft.items,i=+c.dataset.i,op=c.dataset.op;
-    if(op==='del'){if(!c.dataset.sure){c.dataset.sure=1;c.textContent='確定？';return}a.splice(i,1)}
-    if(op==='up'&&i>0)[a[i-1],a[i]]=[a[i],a[i-1]];
-    if(op==='down'&&i<a.length-1)[a[i+1],a[i]]=[a[i],a[i+1]];
-    const y=scrollY;renderDayEdit();scrollTo(0,y);return}
-  const b=e.target.closest('[data-dop]');if(!b)return;const op=b.dataset.dop,err=dBox.querySelector('.err');
-  if(op==='add'){dDraft.items.push(NEW.items());const y=scrollY;renderDayEdit();scrollTo(0,y);const f=dBox.querySelectorAll('fieldset');f[f.length-1].querySelector('input').focus()}
-  if(op==='cancel')closeDayEdit();
-  if(op==='save'||op==='delday'){
-    if(op==='delday'&&!b.dataset.sure){b.dataset.sure=1;b.textContent='確定刪除這一天？';return}
-    if(op==='save'&&!dParts2(dDraft.date)){err.textContent='請先選日期。';return}
-    const t=cleanTrip(curTrip||BLANK);let D=t.days.filter(x=>x.date!==dDraft.date); // 7：用日期找要覆蓋的那天
-    if(op==='save'){dDraft.items=dDraft.items.filter(i=>i.what||i.tm||i.note);D.push(dDraft)}
-    D.sort((a,b)=>a.date.localeCompare(b.date));t.days=D;b.disabled=true;
-    if(await saveTrip(t,err)){const n=op==='save'?D.findIndex(x=>x.date===dDraft.date):0;closeDayEdit();location.hash='day'+(Math.max(0,n)+1)}
-    b.disabled=false}
-});
-const dParts2=s=>/^\d{4}-\d{2}-\d{2}$/.test(s||'');
-function brPick(j,it){const on=!!(it.br&&it.br.length);
-  return `<div class="brp"><label class="ck"><input type="checkbox" data-brt="${j}"${on?' checked':''}> 分支行程（只有部分的人去）</label>${on?`<div class="pplc">${Object.keys(members).map(id=>`<label class="pchip brc"><input type="checkbox" data-brm="${j}" value="${E(id)}"${it.br.includes(id)?' checked':''}><span>${E(members[id])}${id===me?'（我）':''}</span></label>`).join('')}</div><p class="note" style="margin:0">只有勾到的人會在「每日」看到這一項。</p>`:''}</div>`}
+// 別人同時改了行程：正在看清單就更新，正在填寫就不動
+window.refreshDayEdit=()=>{if(document.body.classList.contains('dayediting')&&eMode==='list'&&document.activeElement?.id!=='deDate')renderDayEdit()};
+// 拿最新的行程，只改這一天要改的地方再存
+async function eSave(fn){const t=cleanTrip(curTrip||BLANK);let d=t.days.find(x=>x.date===eDate);
+  if(!d){d={date:eDate,title:'',items:[]};t.days.push(d)}
+  if(fn(d,t)===false)return false;t.days.sort((a,b)=>a.date.localeCompare(b.date));withIds(t);
+  if(!await saveTrip(t,dBox.querySelector('.err')))return false;curTrip=t;return true}
+const eDirty=()=>eMode==='title'?eItem.title!==((eDay()||{}).title||''):eMode==='item'&&eKey(eItem)!==(eOrig||eKey(NEW.items()));
+dBox.addEventListener('input',e=>{const p=e.target.dataset.dp;if(p)eItem[p]=e.target.type==='checkbox'?e.target.checked:e.target.value});
 dBox.addEventListener('change',e=>{const t=e.target;
-  if(t.dataset.brt!=null){const it=dDraft.items[+t.dataset.brt];if(!it)return;it.br=t.checked?[me]:[];const y=scrollY;renderDayEdit();scrollTo(0,y);return}
-  if(t.dataset.brm!=null){const it=dDraft.items[+t.dataset.brm];if(!it)return;const s=new Set(it.br||[]);t.checked?s.add(t.value):s.delete(t.value);it.br=[...s]}});
-function closeDayEdit(){document.body.classList.remove('dayediting');dBox.innerHTML='';dDraft=null}
+  if(t.id==='deDate'){if(t.value){eDate=t.value;eSort=false;eShow('list')}return}
+  if(t.dataset.brt!=null){eItem.br=t.checked?[me]:[];const y=scrollY;renderDayEdit();scrollTo(0,y);return}
+  if(t.dataset.brm!=null){const s=new Set(eItem.br||[]);t.checked?s.add(t.value):s.delete(t.value);eItem.br=[...s]}});
+const eAgain=(b,txt)=>{if(b.dataset.sure)return true;const o=b.textContent;b.dataset.sure=1;b.textContent=txt;setTimeout(()=>{if(b.isConnected){delete b.dataset.sure;b.textContent=o}},4000);return false};
+dBox.addEventListener('click',async e=>{
+  const row=e.target.closest('[data-ei]');if(row){eShow('item',+row.dataset.ei);dBox.scrollIntoView({block:'start'});return}
+  const mv=e.target.closest('[data-mv]');
+  if(mv){const [i,n]=mv.dataset.mv.split(',').map(Number),id=(eDay().items[i]||{}).id;dBox.querySelectorAll('[data-mv]').forEach(x=>x.disabled=true);
+    const y=scrollY,ok=await eSave(d=>{const k=id?d.items.findIndex(x=>x.id===id):i,j=k+n;if(k<0||j<0||j>=d.items.length)return false;[d.items[k],d.items[j]]=[d.items[j],d.items[k]]});
+    const msg=ok?'':(dBox.querySelector('.err')||{}).textContent;renderDayEdit();if(msg)dBox.querySelector('.err').textContent=msg;scrollTo(0,y);return}
+  const b=e.target.closest('[data-dop]');if(!b)return;const op=b.dataset.dop,err=dBox.querySelector('.err');
+  if(op==='add'){eShow('item');dBox.scrollIntoView({block:'start'});return}
+  if(op==='title'){eShow('title');dBox.querySelector('#de_title').focus();return}
+  if(op==='sort'){eSort=!eSort;renderDayEdit();return}
+  if(op==='close'){const n=((curTrip&&curTrip.days)||[]).findIndex(x=>x.date===eDate);closeDayEdit();if(n>=0){if(location.hash==='#day'+(n+1))window.showDay(n);else location.hash='day'+(n+1)}return}
+  if(op==='back'){if(eDirty()&&!eAgain(b,'不存這次的修改？'))return;eShow('list');return}
+  if(op==='savetitle'){b.disabled=true;const v=eItem.title;if(await eSave(d=>{d.title=v}))eShow('list');else b.disabled=false;return}
+  if(op==='delday'){if(!eAgain(b,'確定刪除這一天？'))return;b.disabled=true;if(await eSave((d,t)=>{t.days=t.days.filter(x=>x!==d)})){closeDayEdit();window.showDay(0)}else b.disabled=false;return}
+  if(op==='del'){if(!eAgain(b,'確定刪除？'))return;b.disabled=true;if(await eSave(d=>{const k=eFind(d,eItem);if(k>=0)d.items.splice(k,1)}))eShow('list');else b.disabled=false;return}
+  if(op==='save'){if(!String(eItem.what||'').trim()){err.textContent='請填「要做什麼」。';return}
+    // 填寫的時候別人也改了同一項：先提醒，再按一次才蓋過去
+    const cur=eDay(),k0=eFind(cur,eItem);
+    if(eItem.k!=null&&k0<0&&!b.dataset.sure){b.dataset.sure=1;err.textContent='這一項剛剛被別人刪掉了。再按一次儲存，會把它加回來。';return}
+    if(k0>=0&&eKey(cur.items[k0])!==eOrig&&!b.dataset.sure){b.dataset.sure=1;err.textContent='這一項剛剛被別人改過。再按一次儲存，會用你的內容蓋過去。';return}
+    b.disabled=true;const {k:_,...it}=eItem;
+    if(await eSave(d=>{const k=eFind(d,eItem);if(k>=0)d.items[k]=it;else d.items.push(it)}))eShow('list');else b.disabled=false}
+});
+function brPick(it){const on=!!(it.br&&it.br.length);
+  return `<div class="brp"><label class="ck"><input type="checkbox" data-brt="1"${on?' checked':''}> 分支行程（只有部分的人去）</label>${on?`<div class="pplc">${Object.keys(members).map(id=>`<label class="pchip brc"><input type="checkbox" data-brm="1" value="${E(id)}"${it.br.includes(id)?' checked':''}><span>${E(members[id])}${id===me?'（我）':''}</span></label>`).join('')}</div><p class="note" style="margin:0">只有勾到的人會在「每日」看到這一項。</p>`:''}</div>`}
+function closeDayEdit(){document.body.classList.remove('dayediting');dBox.innerHTML='';eItem=null;eMode='list'}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-tp="dayedit"]');if(b)openDayEdit()});
 
 /* ---- 清單 ---- */
@@ -1521,7 +1544,7 @@ function startGroup(again){
   },()=>{}));
   gUnsubs.push(db.doc(base()+'/trip/main').onSnapshot(s=>{
     if(s.metadata.fromCache&&!s.exists&&!tripLoaded)return;
-    tripLoaded=true;curTrip=s.exists?cleanTrip(s.data()):null;window.setTrip(curTrip);renderNoTrip();if(location.hash.slice(1).startsWith('day'))route();
+    tripLoaded=true;curTrip=s.exists?cleanTrip(s.data()):null;window.setTrip(curTrip);renderNoTrip();window.refreshDayEdit();if(location.hash.slice(1).startsWith('day'))route();
   },()=>{tripLoaded=true;renderNoTrip()}));
   gUnsubs.push(db.collection(base()+'/progress').onSnapshot(s=>{
     const m={};s.docs.forEach(d=>{if(/^d\w+-\w+$/.test(d.id)&&d.data()?.done)m[d.id.slice(1)]=1});window.applyDone&&window.applyDone(m);
