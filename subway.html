@@ -33,7 +33,7 @@ const tog=async()=>{try{v.play().catch(()=>{});if(ios())v.webkitSetPresentationM
   catch(e){n.textContent='開不了子母畫面。請確認是用 Safari 打開這一頁。'}};go.addEventListener('click',tog);$('back').addEventListener('click',tog);
 // 從行程點過來的：記得剛剛那一段，開好子母畫面後直接打開同一段路線
 const H=new URLSearchParams(location.hash.slice(1)),to=/^https:\/\/www\.google\.com\/maps\//.test(H.get('to')||'')?H.get('to'):'',LN={H:'東山線',M:'名城線',E:'名港線',T:'鶴舞線',S:'櫻通線',K:'上飯田線'};
-if(to){$('h').textContent=(H.get('n')||'').slice(0,40);$('map').href=to;const s=[...(H.get('s')||'')].filter(k=>LN[k]);if(s.length)$('r').textContent=`地鐵 ${H.get('x')} → ${H.get('y')}：`+s.map(k=>LN[k]).join(' 轉 ')}
+if(to){$('h').textContent=(H.get('n')||'').slice(0,40);$('map').href=to;const s=[...(H.get('s')||'')].filter(k=>LN[k]);if(s.length)$('r').textContent=`地鐵 ${H.get('x')} → ${H.get('y')}：`+s.map(k=>LN[k]).join(' 轉 ');else if(H.get('y'))$('r').textContent='最近的地鐵站：'+H.get('y')}
 const now=()=>{const o=on();go.hidden=o;$('back').hidden=!o;const m=$('map');m.hidden=!o&&!to;m.className='b'+(o?'':' sk');m.textContent=o?(to?'2. 打開這段 Google 地圖':'打開 Google 地圖'):'不用地鐵圖，直接開 Google 地圖';go.textContent=to?'1. 放到子母畫面':'放到子母畫面';n.textContent=o?'地鐵圖會浮在 Google 地圖上，用兩指可以拉大。':''};now();
 ['webkitpresentationmodechanged','enterpictureinpicture','leavepictureinpicture'].forEach(x=>v.addEventListener(x,now));
 const q=new URLSearchParams(location.search).get('l');page(PG.some(p=>p[0]===q)?q:'all');
