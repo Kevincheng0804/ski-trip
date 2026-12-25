@@ -1162,11 +1162,13 @@ function renderNoTrip(){$('#noTrip').innerHTML=!tripLoaded?'<div class="msg">讀
   :`<div class="card f" style="text-align:center"><h3 style="font-size:24px">「${E(gName)}」還沒有行程</h3><p style="margin:0">先把航班、每天要去哪、住哪裡填進來吧。</p>
     <button class="pbtn" data-tp="blank">自己填寫行程</button><label class="gbtn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">匯入行程檔<input type="file" class="impFile" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label>${errP}</div>`}
 
-// 匯入行程檔：{trip, stash}
-document.addEventListener('change',async e=>{if(!e.target.classList.contains('impFile'))return;const f=e.target.files[0],p=document.querySelector('#noTrip .err');if(!f)return;
-  try{const j=JSON.parse(await f.text());if(!j.trip||!Array.isArray(j.trip.days))throw 0;
-    for(const x of (Array.isArray(j.stash)?j.stash:[]).slice(0,50))await db.collection(pbase()+'/stash').add({t:S(x.t,40),v:S(x.v,600),m:S(x.m,600),at:+x.at||Date.now()});
-    await saveTrip(j.trip,p)}catch(x){if(p)p.textContent='這個檔案不是行程檔，或是存不進去。'}});
+// 匯入行程檔：{trip, stash}；模擬檔另外有 guests / meals / repays / todos / progress 和個人的 exp / shop / before / pack。檔案裡的 "me" 會換成自己
+const impIds=x=>x==='me'?me:Array.isArray(x)?x.map(impIds):x&&typeof x==='object'?Object.fromEntries(Object.entries(x).map(([k,v])=>[k,impIds(v)])):x;
+document.addEventListener('change',async e=>{if(!e.target.classList.contains('impFile'))return;const f=e.target.files[0],p=document.querySelector('#noTrip .err');e.target.value='';if(!f||!G)return;
+  try{const j=impIds(JSON.parse(await f.text()));if(!j.trip||!Array.isArray(j.trip.days))throw 0;if(p)p.textContent='匯入中…';
+    const put=async(root,cols)=>{for(const c of cols){const l=Array.isArray(j[c])?j[c].slice(0,200):[];await Promise.all(l.map(({id,...d})=>/^[\w-]{1,40}$/.test(id||'')?db.doc(root+'/'+c+'/'+id).set(d):db.collection(root+'/'+c).add(d)))}};
+    await put(base(),['guests','meals','repays','todos','progress']);await put(pbase(),['stash','exp','shop','before','pack']);
+    if(!await saveTrip(j.trip,p))return}catch(x){if(p)p.textContent='這個檔案不是行程檔，或是存不進去。'}});
 
 /* ---- 每日行程編輯：先選日期，有就帶出原本內容，沒有就新增 ---- */
 let dDraft=null,dOrig=-1;
