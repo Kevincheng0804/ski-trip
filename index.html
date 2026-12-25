@@ -88,6 +88,10 @@ body[data-view]:not([data-view=trip]) nav .sub{display:none}
 #startView{display:none}
 body:not([data-auth=ok]) #startView{display:block}
 body:not([data-auth=ok]) nav .main,body:not([data-auth=ok]) nav .sub,body:not([data-auth=ok]) #tripView,body:not([data-auth=ok]) .view{display:none!important}
+.rph{font-weight:400;font-size:17px;margin:16px 0 8px;padding-top:12px;border-top:2px dashed #3E3A3933;display:flex;align-items:center;gap:8px}.rph span{font-size:13px;border:2px solid var(--ink);border-radius:99px;padding:0 8px}
+#rWait .rph{border-top:0;padding-top:0;margin-top:10px}#rWait .rph span{background:var(--yel)}#rWait .rp{background:#FFF6DD}
+.rpl{list-style:none;margin:0;padding:0;display:grid;gap:8px}.rp{border:3px solid var(--ink);border-radius:14px;padding:8px 10px;background:#fff}
+.rpt,.rpb{display:flex;align-items:center;gap:8px;justify-content:space-between}.rpt b{font-weight:400}.rpt .amt{font-size:20px}.rpb{margin-top:4px}.rpb small{flex:1;opacity:.75;overflow-wrap:anywhere}.rpb .pbtn{min-height:44px;padding:0 12px;font-size:15px}.rpb .xbtn{width:36px;height:36px;border-width:2px;flex:none}
 .mygrp{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:54px;text-align:left;font-size:17px;background:var(--leaf)}.mygrp span{overflow-wrap:anywhere}.mygrp small{opacity:.75;white-space:nowrap}
 .welcome{text-align:center;padding:28px 0 8px}
 .welcome h1{font-size:clamp(30px,8vw,42px)}
@@ -439,16 +443,18 @@ body[data-view=days] #daysView{display:block}
       <div class="ltabs" id="smode" style="grid-template-columns:1fr 1fr;margin-top:8px"><button data-m="direct" aria-selected="true">誰要還我</button><button data-m="min" aria-selected="false">我還沒給誰</button></div>
       <p class="note" id="smodeNote" style="margin:6px 0 0"></p>
       <div id="settle" style="margin-top:8px"></div><div id="autoSettle"></div></div>
-    <div class="card" id="repayCard"><h3 style="font-size:21px">記一筆還款</h3>
+    <div class="card" id="repayCard"><h3 style="font-size:21px">還款</h3>
+      <div id="rWait"></div>
+      <h4 class="rph">記一筆還款</h4>
       <form class="f" id="rForm" style="margin-top:10px">
         <div class="two"><label>誰還錢<select id="rFrom"></select></label><label>還給誰<select id="rTo"></select></label></div>
         <label>還哪一筆帳<select id="rMeal"><option value="">不指定（整體還款）</option></select></label>
         <label>金額（日圓）<input id="rAmt" type="number" inputmode="numeric" min="1" step="1" required placeholder="¥"></label>
         <button class="pbtn">記下還款</button>
-        <p class="note" style="margin:0">「誰還錢」預設是你自己。記下後要等收錢的人按「確認收到」，上面的結算才會扣掉這筆（收錢的是你自己或代加成員就不用等）；不指定帳的話，會從最早的欠款開始抵。選了帳會自動帶入那筆還欠的金額。</p>
+        <p class="note" style="margin:0">不指定帳的話，從最早的欠款開始抵。還給代加成員不用等確認。</p>
         <p class="note err" style="margin:0;color:#b4473a"></p>
       </form>
-      <div class="meal" id="rWrap" style="margin-top:12px"></div>
+      <div id="rWrap"></div>
     </div>
     <div class="card">
       <h3 style="font-size:21px" id="mfTitle">新增一筆</h3>
@@ -1015,7 +1021,12 @@ function sugAmt(){const a=$('#rFrom').value,b=$('#rTo').value,m=meals.find(x=>x.
   const v=m?Math.round((openOf(a,b).find(e=>e.m.id===m.id)||{left:0}).left):(lastTr.find(x=>x[0]===a&&x[1]===b)||[])[2];$('#rAmt').value=v||''}
 function renderRepay(tr){lastTr=tr||[];const ae=document.activeElement;
   if(!($('#rForm').contains(ae)&&ae.tagName==='SELECT')){const f=$('#rFrom'),fv=members[f.value]?f.value:me;f.innerHTML=memberOpts(fv,false);fillTo($('#rTo').value)}
-  $('#rWrap').innerHTML=repays.length?`<div style="font-size:15px">已記的還款</div><ul>${repays.map(r=>{const m=r.mid&&meals.find(x=>x.id===r.mid);return `<li style="align-items:center"><span>${E(nameOf(r.from))} 還給 ${E(nameOf(r.to))}<br><small style="opacity:.75">${E(mdd(r.date))} 記・${m?E(mLabel(m)):'不指定'+((lg.used[r.id]||[]).length?'・抵 '+E(lg.used[r.id].map(([mm,t])=>mLabel(mm)+' '+yen(t)).join('、')):'')}</small></span><span style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end">${r.ok?'':r.to===me?`<button type="button" class="pbtn" data-rok="${E(r.id)}" style="min-height:36px;padding:0 10px;font-size:14px">確認收到</button>`:`<span class="tag" style="background:var(--yel);font-size:12px">等 ${E(nameOf(r.to))} 確認</span>`}<span class="amt"${r.ok?'':' style="opacity:.6"'}>${yen(r.amount)}</span><button type="button" class="xbtn" data-rdel="${E(r.id)}" aria-label="刪除這筆還款" style="width:36px;height:36px;border-width:2px">✕</button></span></li>`}).join('')}</ul>`:''}
+  const src=r=>{const m=r.mid&&meals.find(x=>x.id===r.mid);if(m)return E(mLabel(m));const u=lg.used[r.id]||[];return r.ok&&u.length?u.map(([mm,t])=>E(mLabel(mm))+' '+yen(t)).join('、'):'沒有指定哪一筆帳'};
+  const who=id=>id===me?'我':E(nameOf(id));
+  const item=r=>`<li class="rp"><div class="rpt"><span><b>${who(r.from)}</b> 還給 <b>${who(r.to)}</b></span><span class="amt">${yen(r.amount)}</span></div><div class="rpb"><small>${E(mdd(r.date))} 還款<br>${src(r)}</small>${r.ok?'<span class="tag" style="background:var(--leaf)">已收到</span>':r.to===me?`<button type="button" class="pbtn" data-rok="${E(r.id)}">確認收到</button>`:`<span class="tag" style="background:var(--yel)">等 ${E(nameOf(r.to))} 確認</span>`}<button type="button" class="xbtn" data-rdel="${E(r.id)}" aria-label="刪除這筆還款">✕</button></div></li>`;
+  const wait=repays.filter(r=>!r.ok).sort((x,y)=>(y.to===me)-(x.to===me)||y.at-x.at),paid=repays.filter(r=>r.ok);
+  $('#rWait').innerHTML=wait.length?`<h4 class="rph">待確認 <span>${wait.length}</span></h4><p class="note" style="margin:0 0 6px">收錢的人確認後，欠款才會扣掉。</p><ul class="rpl">${wait.map(item).join('')}</ul>`:'';
+  $('#rWrap').innerHTML=`<h4 class="rph">已經還款 <span>${paid.length}</span></h4>${paid.length?`<ul class="rpl">${paid.map(item).join('')}</ul>`:'<p class="note" style="margin:0">還沒有完成的還款</p>'}`}
 $('#rFrom').addEventListener('change',()=>{fillTo($('#rTo').value);sugAmt()});
 $('#rTo').addEventListener('change',()=>{fillRMeal('');sugAmt()});
 $('#rMeal').addEventListener('change',sugAmt);
@@ -1030,7 +1041,7 @@ $('#rForm').addEventListener('submit',async e=>{e.preventDefault();const err=$('
    const pend=repays.filter(r=>!r.ok&&r.from===from&&r.to===to&&(!mid||r.mid===mid)).reduce((s,r)=>s+r.amount,0),can=lim-pend;
    if(amount>can){err.textContent=can>0?`${nameOf(from)} ${mid?'這一筆':''}只欠 ${nameOf(to)} ${yen(can)}${pend?'（已扣掉等確認的還款）':''}，請改金額。`:`${nameOf(from)} ${mid?'這一筆':'目前'}沒有欠 ${nameOf(to)} 錢。`;return}}
   try{await db.collection(base()+'/repays').add({from,to,amount,mid,date:todayStr(),by:me,at:Date.now(),ok:to===me||to.startsWith('g_')});logIt(`記還款：${nameOf(from)} 還給 ${nameOf(to)} ${yen(amount)}`);$('#rFrom').innerHTML=memberOpts(me,false);fillTo('');$('#rAmt').value='';err.textContent=''}catch(x){err.textContent=wErr(x)}});
-$('#rWrap').addEventListener('click',async e=>{const ok=e.target.dataset.rok;if(ok){e.target.disabled=true;try{await db.doc(base()+'/repays/'+ok).update({ok:true,okAt:Date.now()});const rr=allRepays.find(r=>r.id===ok);if(rr)logIt(`確認收到：${nameOf(rr.from)} 還給 ${nameOf(rr.to)} ${yen(rr.amount)}`)}catch(x){e.target.disabled=false;$('#rForm .err').textContent=wErr(x)}return}
+$('#repayCard').addEventListener('click',async e=>{const ok=e.target.dataset.rok;if(ok){e.target.disabled=true;try{await db.doc(base()+'/repays/'+ok).update({ok:true,okAt:Date.now()});const rr=allRepays.find(r=>r.id===ok);if(rr)logIt(`確認收到：${nameOf(rr.from)} 還給 ${nameOf(rr.to)} ${yen(rr.amount)}`)}catch(x){e.target.disabled=false;$('#rForm .err').textContent=wErr(x)}return}
   const id=e.target.dataset.rdel;if(!id)return;
   {const ps=settles.find(s=>s.status==='pending');if(ps&&ps.repayIds.includes(id)){e.target.textContent='結清中';return}}
   if(!e.target.dataset.sure){e.target.dataset.sure=1;e.target.textContent='刪?';setTimeout(()=>{if(e.target.isConnected){delete e.target.dataset.sure;e.target.textContent='✕'}},3000);return}
@@ -1773,8 +1784,8 @@ if(cards.formCard&&cards.settleCard&&cards.repayCard&&$('#myPay')){
   afterSave($('#mealForm'),()=>!$('#mTitle').value&&$('#mfTitle').textContent==='新增一筆');
   afterSave($('#rForm'),()=>!$('#rAmt').value&&!$('#rForm .err').textContent);
   // 等我確認的還款：在「記一筆還款」按鈕上顯示數字
-  const bdg=row.querySelector('.bdg');const upd=()=>{const n=document.querySelectorAll('#rWrap [data-rok]').length;bdg.hidden=!n;bdg.textContent=n};
-  new MutationObserver(upd).observe($('#rWrap'),{childList:true,subtree:true});upd();
+  const bdg=row.querySelector('.bdg');const upd=()=>{const n=document.querySelectorAll('#rWait [data-rok]').length;bdg.hidden=!n;bdg.textContent=n};
+  new MutationObserver(upd).observe($('#rWait'),{childList:true,subtree:true});upd();
 }
 }
 </script>
